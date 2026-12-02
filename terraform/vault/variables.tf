@@ -109,6 +109,16 @@ variable "eso_roles" {
       service_account = "vault-eso"
       secret_prefix   = "home-assistant"
     }
+    argocd = {
+      namespace       = "argocd"
+      service_account = "vault-eso"
+      secret_prefix   = "argocd"
+    }
+    medvault = {
+      namespace       = "medvault"
+      service_account = "vault-eso"
+      secret_prefix   = "medvault"
+    }
   }
   validation {
     condition = alltrue([

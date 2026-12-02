@@ -5,6 +5,8 @@ resources:
   - namespace.yaml
   - gitops.yaml
   - httproute.yaml
+  - vault-store.yaml
+  - repo-credential.yaml
 
 helmCharts:
   - name: argo-cd

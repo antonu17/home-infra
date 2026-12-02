@@ -1,0 +1,69 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: medvault
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: medvault with in-cluster data services
+  # The medvault repository is private; its credential is in kubernetes/argocd/repo-credential.yaml.
+  sourceRepos:
+    - https://github.com/antonu17/home-infra.git
+    - https://github.com/antonu17/medvault.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: medvault
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
+---
+# Data services, secrets and the namespace. Wave 0: these exist before the chart syncs.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: medvault-infra
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: medvault
+  source:
+    repoURL: https://github.com/antonu17/home-infra.git
+    targetRevision: main
+    path: kubernetes/apps/medvault
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: medvault
+---
+# Helm chart from the medvault repository at a pinned commit. Wave 1.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: medvault
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: medvault
+  source:
+    repoURL: https://github.com/antonu17/medvault.git
+    targetRevision: 47b4075ab8be482d25f98cb66cb00eda2d054c52
+    path: infra/k8s/medvault
+    helm:
+      releaseName: medvault
+      valueFiles:
+        - values-home.yaml
+      parameters:
+        - name: image.api.tag
+          value: 47b4075
+          forceString: true
+        - name: image.web.tag
+          value: 47b4075
+          forceString: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: medvault

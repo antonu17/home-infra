@@ -18,6 +18,8 @@ ownership plus Argo evidence, not a direct check of every SecretStore/ExternalSe
 | cert-manager | `cert-manager/route53-credentials` | `cert-manager/route53-credentials` | Application Synced/Healthy; ESO Ready also reported 2026-10-04 |
 | ExternalDNS | `external-dns/mikrotik-credentials` | `external-dns/mikrotik-credentials` | Application Synced/Progressing; current DNS reconciliation fails |
 | Synology CSI | `synology-csi/client-info` | `synology-csi/client-info-secret` | Application Synced/Healthy; DNS-startup incident recovered |
+| Argo CD (medvault repository credential) | `argocd/medvault-repo` | `argocd/repo-medvault` | Source-prepared; not applied |
+| MedVault | `medvault/postgres`, `medvault/redis`, `medvault/s3`, `medvault/app` | `medvault/medvault-secrets`, `medvault-postgres`, `medvault-redis`, `medvault-s3-config` | Source-prepared; not applied |
 
 ExternalDNS reconciliation, ESO credential refresh and DSM registration are
 separate checks. See [ExternalDNS](external-dns.md) and the
