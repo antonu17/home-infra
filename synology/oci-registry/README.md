@@ -17,6 +17,9 @@ procedures below apply only to fresh setup or a separately reviewed change.
 | Backend | HTTP, NAS port 5005 → container port 5000 |
 | Persistent storage | `./data` → `/var/lib/registry` |
 | Client endpoint | `https://registry.home.antonu.org` through the NAS frontend |
+| UI image | `joxit/docker-registry-ui:2.5.7` (read-only viewer, service `ui`) |
+| UI backend | HTTP, NAS port 5006 → container port 80 |
+| UI client endpoint | `https://registry-ui.home.antonu.org` through the NAS frontend |
 
 There is no custom config, build or initializer. The image supplies its default
 configuration. The directory mount follows the
@@ -30,6 +33,7 @@ All NAS commands below are **operator-run**.
 
 1. Review `compose.yaml`, confirm port 5005 is available, and verify the existing
    HTTPS frontend's backend port. Do not replace another project's port mapping.
+   Also confirm that port 5006 is available for the UI.
 2. For an existing registry, inspect its image version and actual storage mount
    in Container Manager. Record its exact image ID/digest for rollback. Back up
    the entire registry storage independently of the NAS. If currently on version
@@ -49,6 +53,8 @@ All NAS commands below are **operator-run**.
    docker compose up -d
    ```
 
+   These commands also validate and start the `ui` service.
+
 `registry:3` can resolve to a different release when pulled later. Confirm and
 record the resolved version/digest before updates; the current Compose file is
 not reproducibly pinned. No image upgrade or port change is made by this README.
@@ -61,6 +67,14 @@ certificate. Preserve the external hostname so Image Factory and Talos installer
 references keep working. Clients use HTTPS; Image Factory keeps `insecure: false`.
 Certificate issuance/renewal remains outside this Compose project; see the
 [Image Factory and registry runbook](../../docs/talos-mirror.md).
+
+The `ui` service is a read-only viewer (Joxit Docker Registry UI). The frontend
+needs a second route: HTTPS `registry-ui.home.antonu.org:443` → HTTP
+`127.0.0.1:5006`, using the NAS-managed certificate. The UI cannot delete
+images (`DELETE_IMAGES=false`). It reaches the registry over the Compose network
+in proxy mode (`NGINX_PROXY_PASS_URL=http://registry:5000`), so the registry
+needs no CORS change. The UI shows the same content as the anonymous registry
+API, so the same access restrictions apply to it.
 
 The Compose file configures no authentication, and `5005:5000` publishes the
 backend on all host interfaces. Anyone allowed to reach it can read and push
@@ -84,13 +98,20 @@ Read-only checks on the NAS after the operator starts the project:
 ```sh
 docker compose ps
 docker compose logs --tail=30 registry
+docker compose logs --tail=30 ui
 curl --fail --silent --show-error http://127.0.0.1:5005/v2/
 curl --fail --silent --show-error https://registry.home.antonu.org/v2/
+curl --fail --silent --show-error --head https://registry-ui.home.antonu.org/
 ```
 
 For this unauthenticated configuration, expect HTTP 200 and `{}` from both
-endpoints. If the existing frontend intentionally authenticates requests, use
-its established private credential mechanism instead. Do not disable TLS checks.
+`/v2/` endpoints. The UI `curl` must return HTTP 200. If the existing
+frontend intentionally authenticates requests, use its established private
+credential mechanism instead. Do not disable TLS checks.
+
+Open `https://registry-ui.home.antonu.org` in a browser. The UI must list the
+repositories of the registry. The UI must not show a delete option.
+
 The base API response proves reachability, not that existing images survived.
 Check a known installer manifest by digest using the existing read-only workflow
 in the runbook, then verify the Image Factory can retrieve an existing schematic

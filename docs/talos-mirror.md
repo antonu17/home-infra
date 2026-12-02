@@ -16,6 +16,7 @@ in Synology Container Manager, published through Web Station/nginx with valid TL
 |---|---|---|
 | Image Factory | `https://talos.home.antonu.org` | Schematic-derived kernel, initramfs, PXE script and installer archive |
 | OCI registry | `https://registry.home.antonu.org` | Promoted Talos installer images |
+| OCI registry viewer | `https://registry-ui.home.antonu.org` | Read-only web UI for the registry |
 | NAS (observed 2026-10-10) | `192.168.40.5` | VLAN400 / Home Cloud, gateway `192.168.40.1` |
 
 Operator evidence on 2026-10-10 confirms NAS `192.168.40.5` on VLAN400.

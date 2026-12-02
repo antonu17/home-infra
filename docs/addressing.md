@@ -84,6 +84,7 @@ already in VLAN400 at `.41` and `.42`. Aruba/ether7 does not need VLAN400.
 | `vault.home.antonu.org` | `192.168.40.5` | Synology Vault frontend |
 | `talos.home.antonu.org` | `192.168.40.5` | Self-hosted Image Factory, HTTPS |
 | `registry.home.antonu.org` | `192.168.40.5` | OCI registry for promoted Talos installers, HTTPS |
+| `registry-ui.home.antonu.org` | `192.168.40.5` | Read-only web UI for the OCI registry, HTTPS |
 | `k8s.home.antonu.org` | `192.168.40.20` | Kubernetes API VIP, TCP/6443 |
 | `argocd.home.antonu.org` | `10.40.0.10` | Repository Gateway VIP; current DNS reconciliation is failing (see ExternalDNS guide) |
 

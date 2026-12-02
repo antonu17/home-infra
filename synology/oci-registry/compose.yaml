@@ -8,3 +8,23 @@ services:
 
     volumes:
       - ./data:/var/lib/registry
+
+  ui:
+    image: joxit/docker-registry-ui:2.5.7
+    restart: unless-stopped
+
+    ports:
+      - "5006:80"
+
+    depends_on:
+      - registry
+
+    environment:
+      - SINGLE_REGISTRY=true
+      - REGISTRY_TITLE=registry.home.antonu.org
+      - NGINX_PROXY_PASS_URL=http://registry:5000
+      - DELETE_IMAGES=false
+      - SHOW_CONTENT_DIGEST=true
+      - SHOW_CATALOG_NB_TAGS=true
+      - CATALOG_ELEMENTS_LIMIT=1000
+      - TAGLIST_ORDER=num-desc;alpha-asc
