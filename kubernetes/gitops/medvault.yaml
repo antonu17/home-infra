@@ -59,10 +59,10 @@ spec:
         - values-home.yaml
       parameters:
         - name: image.api.tag
-          value: 47b4075
+          value: c9b1a97
           forceString: true
         - name: image.web.tag
-          value: 47b4075
+          value: c9b1a97
           forceString: true
   destination:
     server: https://kubernetes.default.svc
