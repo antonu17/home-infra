@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: {name: internet-traffic, namespace: argocd}
+spec:
+  description: Private MikroTik IPFIX aggregation
+  sourceRepos: [https://github.com/antonu17/home-infra.git]
+  destinations:
+    - {server: https://kubernetes.default.svc, namespace: internet-traffic}
+  clusterResourceWhitelist:
+    - {group: "", kind: Namespace}
+  namespaceResourceWhitelist:
+    - {group: "", kind: "*"}
+    - {group: apps, kind: Deployment}
+    - {group: networking.k8s.io, kind: NetworkPolicy}
+    - {group: rbac.authorization.k8s.io, kind: "*"}
+    - {group: external-secrets.io, kind: "*"}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: internet-traffic, namespace: argocd}
+spec:
+  project: internet-traffic
+  source:
+    repoURL: https://github.com/antonu17/home-infra.git
+    targetRevision: main
+    path: kubernetes/apps/internet-traffic
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: internet-traffic

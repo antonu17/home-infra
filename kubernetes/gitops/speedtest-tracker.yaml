@@ -1,0 +1,40 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: speedtest-tracker
+  namespace: argocd
+spec:
+  description: Private scheduled Internet benchmark
+  sourceRepos: [https://github.com/antonu17/home-infra.git]
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: speedtest-tracker
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: "*"
+    - group: apps
+      kind: Deployment
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: rbac.authorization.k8s.io
+      kind: "*"
+    - group: external-secrets.io
+      kind: "*"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: speedtest-tracker
+  namespace: argocd
+spec:
+  project: speedtest-tracker
+  source:
+    repoURL: https://github.com/antonu17/home-infra.git
+    targetRevision: main
+    path: kubernetes/apps/speedtest-tracker
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: speedtest-tracker

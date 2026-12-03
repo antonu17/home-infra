@@ -1,0 +1,1 @@
+{"domain":"probe","name":"Probe","version":"0.0.1","documentation":"","codeowners":[],"requirements":[],"dependencies":["http"],"iot_class":"calculated"}

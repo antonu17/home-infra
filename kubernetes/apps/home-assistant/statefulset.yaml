@@ -66,7 +66,20 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /config
+            - name: internet-config
+              mountPath: /config/repo-internet
+              readOnly: true
+            - name: internet-private
+              mountPath: /config/internet-private
+              readOnly: true
       volumes:
         - name: config
           persistentVolumeClaim:
             claimName: home-assistant-local-data
+        - name: internet-config
+          configMap:
+            name: home-assistant-internet
+        - name: internet-private
+          secret:
+            secretName: home-assistant-internet
+            optional: true

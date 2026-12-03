@@ -112,6 +112,37 @@ individually, in alphabetical filename order (numeric prefixes encode dependenci
 /import file-name=18-ssdp-pim.rsc
 ```
 
+`27-internet-traffic-flow.rsc` is separate from the normal import sequence. It
+enables WAN-only IPFIX export to reserved `10.40.0.21/UDP2055` from
+`192.168.40.1`. Import it only after the receiver and its source policy are
+verified. File09 keeps `WAN FastTrack` enabled. The ordered activation list is in
+[`docs/internet-monitoring-workplan.md`](../../docs/internet-monitoring-workplan.md),
+section 11.
+
+### Internet accounting cutover (operator-run)
+
+Read-only preflight: record `/ip traffic-flow print detail`,
+`/ip traffic-flow target print detail`, `/interface print oid` (the last number of
+each OID is the interface ID of `sfp-sfpplus1` and of the five VLAN interfaces), `/ip firewall filter print
+detail where comment="WAN FastTrack"`, CPU and matched wired throughput with
+FastTrack enabled. Confirm that no other Traffic Flow target owns this exporter.
+Preserve a private router backup.
+
+The cutover order is in
+[`docs/internet-monitoring-workplan.md`](../../docs/internet-monitoring-workplan.md),
+section 11, phase B. Rollback, operator-run: enable the rule again and disable only
+the new IPFIX target.
+
+```routeros
+/ip firewall filter enable [find where comment="WAN FastTrack"]
+/ip traffic-flow target disable [find where dst-address=10.40.0.21]
+```
+
+An import of file09 enables the rule again. After the performance gate passes,
+change file09 to the accepted disabled state. Disable Traffic Flow globally only if
+preflight proved that it was disabled before and no other consumer uses it. Stop
+client attribution after rollback; accelerated traffic is omitted.
+
 The same order is used on every reapplication; no separate first-run procedure.
 On the actual installed version, syntax-check each file first, e.g.:
 

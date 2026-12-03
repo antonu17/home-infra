@@ -8,3 +8,14 @@ resources:
   - httproute.yaml
   - matter-service.yaml
   - matter-statefulset.yaml
+  - vault-store.yaml
+  - internet-secret.yaml
+configMapGenerator:
+  - name: home-assistant-internet
+    namespace: home-assistant
+    files:
+      - package.yaml=internet/package.yaml
+      - dashboard.yaml=internet/dashboard.yaml
+      - home-card.yaml=internet/home-card.yaml
+generatorOptions:
+  disableNameSuffixHash: true

@@ -1,0 +1,243 @@
+# Merge this package into the existing private configuration.yaml only after
+# Fritz entity IDs and REST credentials have been verified. Never replace /config.
+input_text:
+  internet_fritz_rx:
+    name: Internet FRITZ received rate entity
+    max: 255
+  internet_fritz_tx:
+    name: Internet FRITZ sent rate entity
+    max: 255
+  internet_fritz_link_rx:
+    name: Internet FRITZ physical downlink entity
+    max: 255
+  internet_fritz_link_tx:
+    name: Internet FRITZ physical uplink entity
+    max: 255
+  internet_fritz_capacity_rx:
+    name: Internet FRITZ provider downlink entity
+    max: 255
+  internet_fritz_capacity_tx:
+    name: Internet FRITZ provider uplink entity
+    max: 255
+  internet_fritz_wan:
+    name: Internet FRITZ WAN status entity
+    max: 255
+
+rest:
+  - resource: http://speedtest-tracker.speedtest-tracker.svc.cluster.local/api/v1/results/latest
+    scan_interval: 60
+    timeout: 10
+    headers: !include /config/internet-private/headers.yaml
+    sensor:
+      - name: Internet test latest status
+        unique_id: home_internet_test_latest_status
+        availability: >-
+          {{ value_json is defined and value_json is mapping and (
+          (value_json.data is mapping and value_json.data.status is defined)
+          or (value_json.message is string and (value_json.message.startswith('No query results')
+          or value_json.message == 'Unauthenticated.'
+          or value_json.message.startswith('You do not have permission')))) }}
+        value_template: >-
+          {%- if value_json.data is mapping and value_json.data.status is defined -%}{{ value_json.data.status }}
+          {%- elif value_json.message.startswith('No query results') -%}no_results
+          {%- else -%}auth_error{%- endif -%}
+  - resource: http://speedtest-tracker.speedtest-tracker.svc.cluster.local/api/v1/results/latest?filter%5Bstatus%5D=completed
+    scan_interval: 60
+    timeout: 10
+    headers: !include /config/internet-private/headers.yaml
+    sensor:
+      - name: Internet test download
+        unique_id: home_internet_test_download
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json is mapping and value_json.data is mapping and is_number(value_json.data.download_bits | default(none)) }}"
+        value_template: "{{ (value_json.data.download_bits | float / 1000000) | round(2) }}"
+      - name: Internet test upload
+        unique_id: home_internet_test_upload
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json is mapping and value_json.data is mapping and is_number(value_json.data.upload_bits | default(none)) }}"
+        value_template: "{{ (value_json.data.upload_bits | float / 1000000) | round(2) }}"
+      - name: Internet test ping
+        unique_id: home_internet_test_ping
+        unit_of_measurement: ms
+        device_class: duration
+        availability: "{{ value_json is defined and value_json is mapping and value_json.data is mapping and is_number(value_json.data.ping | default(none)) }}"
+        value_template: "{{ value_json.data.ping }}"
+      - name: Internet test jitter
+        unique_id: home_internet_test_jitter
+        unit_of_measurement: ms
+        device_class: duration
+        availability: "{{ value_json is defined and value_json is mapping and value_json.data is mapping and value_json.data.data is mapping and value_json.data.data.ping is mapping and is_number(value_json.data.data.ping.jitter | default(none)) }}"
+        value_template: "{{ value_json.data.data.ping.jitter }}"
+      - name: Internet test last success
+        unique_id: home_internet_test_last_success
+        device_class: timestamp
+        availability: "{{ value_json is defined and value_json is mapping and value_json.data is mapping and value_json.data.data is mapping and value_json.data.data.timestamp is string and as_timestamp(value_json.data.data.timestamp, none) is not none }}"
+        value_template: "{{ value_json.data.data.timestamp }}"
+      - name: Internet test server
+        unique_id: home_internet_test_server
+        availability: "{{ value_json is defined and value_json is mapping and value_json.data is mapping and value_json.data.data is mapping and value_json.data.data.server is mapping and value_json.data.data.server.name is string }}"
+        value_template: "{{ value_json.data.data.server.name | truncate(120, true) }}"
+
+  - resource: http://internet-traffic.internet-traffic.svc.cluster.local:8080/v1/current
+    scan_interval: 10
+    timeout: 5
+    headers: !include /config/internet-private/traffic-headers.yaml
+    sensor:
+      - name: Internet MikroTik telemetry status
+        unique_id: home_internet_mikrotik_telemetry_status
+        availability: "{{ value_json is defined and value_json is mapping and value_json.coverage is defined }}"
+        value_template: "{{ value_json.coverage }}"
+      - name: Internet MikroTik clients
+        unique_id: home_internet_mikrotik_clients
+        availability: "{{ value_json is defined and value_json is mapping and value_json.coverage is defined }}"
+        value_template: "{{ value_json.top_clients | length if value_json.top_clients is defined and value_json.top_clients is iterable else 0 }}"
+        json_attributes: [top_clients, top_upload_clients, other_clients, granularity, sample_time, window_end, source_age_seconds, unmapped_interfaces, max_export_lag_seconds, ipv4_coverage, ipv6_coverage, unattributed]
+      - name: Internet VLAN 1 download
+        unique_id: home_internet_vlan_1_download
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json is mapping and value_json.coverage is defined and value_json.coverage in ['ok', 'vlan_only'] and value_json.vlans is mapping and value_json.vlans['1'] is mapping and is_number(value_json.vlans['1']['download'] | default(none)) }}"
+        value_template: "{{ value_json.vlans['1']['download'] }}"
+      - name: Internet VLAN 1 upload
+        unique_id: home_internet_vlan_1_upload
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json is mapping and value_json.coverage is defined and value_json.coverage in ['ok', 'vlan_only'] and value_json.vlans is mapping and value_json.vlans['1'] is mapping and is_number(value_json.vlans['1']['upload'] | default(none)) }}"
+        value_template: "{{ value_json.vlans['1']['upload'] }}"
+      - name: Internet VLAN 100 download
+        unique_id: home_internet_vlan_100_download
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json is mapping and value_json.coverage is defined and value_json.coverage in ['ok', 'vlan_only'] and value_json.vlans is mapping and value_json.vlans['100'] is mapping and is_number(value_json.vlans['100']['download'] | default(none)) }}"
+        value_template: "{{ value_json.vlans['100']['download'] }}"
+      - name: Internet VLAN 100 upload
+        unique_id: home_internet_vlan_100_upload
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json is mapping and value_json.coverage is defined and value_json.coverage in ['ok', 'vlan_only'] and value_json.vlans is mapping and value_json.vlans['100'] is mapping and is_number(value_json.vlans['100']['upload'] | default(none)) }}"
+        value_template: "{{ value_json.vlans['100']['upload'] }}"
+      - name: Internet VLAN 200 download
+        unique_id: home_internet_vlan_200_download
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json is mapping and value_json.coverage is defined and value_json.coverage in ['ok', 'vlan_only'] and value_json.vlans is mapping and value_json.vlans['200'] is mapping and is_number(value_json.vlans['200']['download'] | default(none)) }}"
+        value_template: "{{ value_json.vlans['200']['download'] }}"
+      - name: Internet VLAN 200 upload
+        unique_id: home_internet_vlan_200_upload
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json is mapping and value_json.coverage is defined and value_json.coverage in ['ok', 'vlan_only'] and value_json.vlans is mapping and value_json.vlans['200'] is mapping and is_number(value_json.vlans['200']['upload'] | default(none)) }}"
+        value_template: "{{ value_json.vlans['200']['upload'] }}"
+      - name: Internet VLAN 300 download
+        unique_id: home_internet_vlan_300_download
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json is mapping and value_json.coverage is defined and value_json.coverage in ['ok', 'vlan_only'] and value_json.vlans is mapping and value_json.vlans['300'] is mapping and is_number(value_json.vlans['300']['download'] | default(none)) }}"
+        value_template: "{{ value_json.vlans['300']['download'] }}"
+      - name: Internet VLAN 300 upload
+        unique_id: home_internet_vlan_300_upload
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json is mapping and value_json.coverage is defined and value_json.coverage in ['ok', 'vlan_only'] and value_json.vlans is mapping and value_json.vlans['300'] is mapping and is_number(value_json.vlans['300']['upload'] | default(none)) }}"
+        value_template: "{{ value_json.vlans['300']['upload'] }}"
+      - name: Internet VLAN 400 download
+        unique_id: home_internet_vlan_400_download
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json is mapping and value_json.coverage is defined and value_json.coverage in ['ok', 'vlan_only'] and value_json.vlans is mapping and value_json.vlans['400'] is mapping and is_number(value_json.vlans['400']['download'] | default(none)) }}"
+        value_template: "{{ value_json.vlans['400']['download'] }}"
+      - name: Internet VLAN 400 upload
+        unique_id: home_internet_vlan_400_upload
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json is mapping and value_json.coverage is defined and value_json.coverage in ['ok', 'vlan_only'] and value_json.vlans is mapping and value_json.vlans['400'] is mapping and is_number(value_json.vlans['400']['upload'] | default(none)) }}"
+        value_template: "{{ value_json.vlans['400']['upload'] }}"
+
+template:
+  - sensor:
+      - name: Internet physical link download
+        unique_id: home_internet_physical_link_download
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        availability: "{{ is_number(states(states('input_text.internet_fritz_link_rx'))) and state_attr(states('input_text.internet_fritz_link_rx'), 'unit_of_measurement') == 'kbit/s' }}"
+        state: "{{ (states(states('input_text.internet_fritz_link_rx')) | float / 1000) | round(2) }}"
+      - name: Internet physical link upload
+        unique_id: home_internet_physical_link_upload
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        availability: "{{ is_number(states(states('input_text.internet_fritz_link_tx'))) and state_attr(states('input_text.internet_fritz_link_tx'), 'unit_of_measurement') == 'kbit/s' }}"
+        state: "{{ (states(states('input_text.internet_fritz_link_tx')) | float / 1000) | round(2) }}"
+      - name: Internet capacity download
+        unique_id: home_internet_capacity_download
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        availability: "{{ is_number(states(states('input_text.internet_fritz_capacity_rx'))) and state_attr(states('input_text.internet_fritz_capacity_rx'), 'unit_of_measurement') == 'kbit/s' }}"
+        state: "{{ (states(states('input_text.internet_fritz_capacity_rx')) | float / 1000) | round(2) }}"
+        attributes:
+          source: FRITZ provider capacity; validate against cable profile
+      - name: Internet capacity upload
+        unique_id: home_internet_capacity_upload
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        availability: "{{ is_number(states(states('input_text.internet_fritz_capacity_tx'))) and state_attr(states('input_text.internet_fritz_capacity_tx'), 'unit_of_measurement') == 'kbit/s' }}"
+        state: "{{ (states(states('input_text.internet_fritz_capacity_tx')) | float / 1000) | round(2) }}"
+        attributes:
+          source: FRITZ provider capacity; validate against cable profile
+      - name: Internet download now
+        unique_id: home_internet_download_now
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+        availability: "{{ is_number(states(states('input_text.internet_fritz_rx'))) and state_attr(states('input_text.internet_fritz_rx'), 'unit_of_measurement') == 'kB/s' }}"
+        state: "{{ (states(states('input_text.internet_fritz_rx')) | float * 0.008) | round(2) }}"
+      - name: Internet upload now
+        unique_id: home_internet_upload_now
+        unit_of_measurement: Mbit/s
+        device_class: data_rate
+        state_class: measurement
+        availability: "{{ is_number(states(states('input_text.internet_fritz_tx'))) and state_attr(states('input_text.internet_fritz_tx'), 'unit_of_measurement') == 'kB/s' }}"
+        state: "{{ (states(states('input_text.internet_fritz_tx')) | float * 0.008) | round(2) }}"
+      - name: Internet download utilization
+        unique_id: home_internet_download_utilization
+        unit_of_measurement: "%"
+        state_class: measurement
+        availability: "{{ is_number(states('sensor.internet_download_now')) and is_number(states('sensor.internet_capacity_download')) and states('sensor.internet_capacity_download') | float > 0 }}"
+        state: "{{ (100 * states('sensor.internet_download_now') | float / states('sensor.internet_capacity_download') | float) | round(1) }}"
+      - name: Internet upload utilization
+        unique_id: home_internet_upload_utilization
+        unit_of_measurement: "%"
+        state_class: measurement
+        availability: "{{ is_number(states('sensor.internet_upload_now')) and is_number(states('sensor.internet_capacity_upload')) and states('sensor.internet_capacity_upload') | float > 0 }}"
+        state: "{{ (100 * states('sensor.internet_upload_now') | float / states('sensor.internet_capacity_upload') | float) | round(1) }}"
+      - name: Internet telemetry status
+        unique_id: home_internet_telemetry_status
+        state: >-
+          {% if not (is_number(states('sensor.internet_download_now')) and is_number(states('sensor.internet_upload_now'))) %}unavailable
+          {% elif not (is_number(states('sensor.internet_capacity_download')) and is_number(states('sensor.internet_capacity_upload'))) %}capacity_unverified
+          {% else %}ok{% endif %}
+  - binary_sensor:
+      - name: Internet WAN connected
+        unique_id: home_internet_wan_connected
+        device_class: connectivity
+        availability: "{{ states('input_text.internet_fritz_wan') not in ['', 'unknown', 'unavailable'] and states(states('input_text.internet_fritz_wan')) not in ['unknown', 'unavailable'] }}"
+        state: "{{ is_state(states('input_text.internet_fritz_wan'), 'on') }}"
+      - name: Internet test stale
+        unique_id: home_internet_test_stale
+        device_class: problem
+        state: >-
+          {% set t = states('sensor.internet_test_last_success') %}
+          {{ t in ['unknown', 'unavailable', 'none'] or as_timestamp(t, 0) <= 0 or as_timestamp(t, 0) > as_timestamp(now()) or as_timestamp(now()) - as_timestamp(t, 0) > 46800 }}

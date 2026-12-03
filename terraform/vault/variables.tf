@@ -109,6 +109,16 @@ variable "eso_roles" {
       service_account = "vault-eso"
       secret_prefix   = "home-assistant"
     }
+    speedtest-tracker = {
+      namespace       = "speedtest-tracker"
+      service_account = "vault-eso"
+      secret_prefix   = "speedtest-tracker"
+    }
+    internet-traffic = {
+      namespace       = "internet-traffic"
+      service_account = "vault-eso"
+      secret_prefix   = "internet-traffic"
+    }
     argocd = {
       namespace       = "argocd"
       service_account = "vault-eso"

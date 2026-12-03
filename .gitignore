@@ -15,3 +15,6 @@
 /synology/talos-image-factory/**/*.key
 /synology/talos-image-factory/.env
 /synology/talos-image-factory/**/.cache-signing-key.*
+
+# Python bytecode.
+__pycache__/

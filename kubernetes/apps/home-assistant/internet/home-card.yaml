@@ -1,0 +1,65 @@
+type: vertical-stack
+cards:
+  - type: heading
+    heading: Internet
+    heading_style: title
+    icon: mdi:wan
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: tile
+        entity: sensor.internet_download_now
+        name: Download now
+        icon: mdi:download-network
+      - type: tile
+        entity: sensor.internet_upload_now
+        name: Upload now
+        icon: mdi:upload-network
+  - type: entities
+    show_header_toggle: false
+    entities:
+      - {entity: binary_sensor.internet_wan_connected, name: WAN session}
+      - {entity: sensor.internet_download_utilization, name: Download utilization}
+      - {entity: sensor.internet_upload_utilization, name: Upload utilization}
+      - {entity: sensor.internet_physical_link_download, name: Physical downlink}
+      - {entity: sensor.internet_physical_link_upload, name: Physical uplink}
+      - {entity: sensor.internet_capacity_download, name: Provider downlink}
+      - {entity: sensor.internet_capacity_upload, name: Provider uplink}
+      - {entity: sensor.internet_test_download, name: Last test download}
+      - {entity: sensor.internet_test_upload, name: Last test upload}
+      - {entity: sensor.internet_test_last_success, name: Test time}
+      - {entity: sensor.internet_test_latest_status, name: Latest test attempt}
+      - {entity: sensor.internet_telemetry_status, name: Telemetry}
+  - type: markdown
+    content: |-
+      {% set e = 'sensor.internet_mikrotik_telemetry_status' %}
+      {% set c = 'sensor.internet_mikrotik_clients' %}
+      {% if is_state(e, 'ok') %}
+      {% set rows = state_attr(c, 'top_clients') or [] %}
+      {% if rows %}Top Internet client: {{ rows[0].ip }} · download {{ rows[0].download }}, upload {{ rows[0].upload }} Mbit/s
+      {% else %}Recent Internet accounting: no client flow in the current window{% endif %}
+      {% elif is_state(e, 'vlan_only') %}
+      {% set ns = namespace(name='', value=none) %}
+      {% for v, n in [('1', 'Management'), ('100', 'Home'), ('200', 'Guest'), ('300', 'IoT'), ('400', 'Home Cloud')] %}
+      {% set x = states('sensor.internet_vlan_' ~ v ~ '_download') %}
+      {% if is_number(x) and (ns.value is none or x | float > ns.value) %}{% set ns.name = n %}{% set ns.value = x | float %}{% endif %}
+      {% endfor %}
+      {% if ns.value is none %}Internet traffic by VLAN: no value available{% else %}Top Internet VLAN: {{ ns.name }} · download {{ ns.value }} Mbit/s{% endif %}
+      {% else %}Client accounting: {{ states(e) }}{% endif %}
+
+      {% set t = states('sensor.internet_test_latest_status') %}
+      {% set ls = states('sensor.internet_test_last_success') %}
+      {% if t == 'no_results' %}No completed test yet
+      {% elif t in ['waiting', 'started', 'checking', 'running', 'benchmarking'] %}Test running
+      {% elif t == 'auth_error' %}Test API access failed
+      {% elif t in ['unknown', 'unavailable'] %}Test data unavailable
+      {% elif t in ['failed', 'skipped'] %}Latest test {{ t }}; {% if ls in ['unknown', 'unavailable'] or as_timestamp(ls, 0) > as_timestamp(now()) %}no completed test yet{% else %}the values are from the last successful test{% endif %}
+      {% elif ls in ['unknown', 'unavailable'] or as_timestamp(ls, 0) > as_timestamp(now()) %}Test time is not valid
+      {% elif is_state('binary_sensor.internet_test_stale', 'on') %}Last successful test is older than 13 hours{% endif %}
+  - type: button
+    name: Internet details
+    icon: mdi:arrow-right
+    tap_action:
+      action: navigate
+      navigation_path: /internet-dashboard/overview

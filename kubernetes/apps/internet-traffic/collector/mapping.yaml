@@ -1,0 +1,43 @@
+# GoFlow2 v2.2.7 field mapping for the RouterOS IPFIX export.
+# Field names are fixed. The adapter reads only these names.
+formatter:
+  fields:
+    - type
+    - time_received_ns
+    - sequence_num
+    - sampling_rate
+    - bytes
+    - src_addr
+    - dst_addr
+    - src_port
+    - dst_port
+    - proto
+    - in_if
+    - out_if
+    - post_nat_src_addr
+    - post_nat_dst_addr
+    - system_init_ms
+    - flow_start_uptime_ms
+    - flow_end_uptime_ms
+    - flow_start_ms
+    - flow_end_ms
+  protobuf:
+    - {name: post_nat_src_addr, index: 2001, type: bytes}
+    - {name: post_nat_dst_addr, index: 2002, type: bytes}
+    - {name: system_init_ms, index: 2003, type: varint}
+    - {name: flow_start_uptime_ms, index: 2004, type: varint}
+    - {name: flow_end_uptime_ms, index: 2005, type: varint}
+    - {name: flow_start_ms, index: 2006, type: varint}
+    - {name: flow_end_ms, index: 2007, type: varint}
+  render:
+    post_nat_src_addr: ip
+    post_nat_dst_addr: ip
+ipfix:
+  mapping:
+    - {field: 225, destination: post_nat_src_addr}
+    - {field: 226, destination: post_nat_dst_addr}
+    - {field: 160, destination: system_init_ms}
+    - {field: 22, destination: flow_start_uptime_ms}
+    - {field: 21, destination: flow_end_uptime_ms}
+    - {field: 152, destination: flow_start_ms}
+    - {field: 153, destination: flow_end_ms}

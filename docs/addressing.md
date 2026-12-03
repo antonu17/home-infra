@@ -117,6 +117,7 @@ deployed Gateway's configured stable VIP, DNS and separate Tailscale prerequisit
 |---|---|---|
 | `crafty.home.antonu.org` | `10.40.0.10` | Shared Gateway HTTPS443, HTTP80 redirect; minecraft-fabric HTTPRoutes |
 | `minecraft.home.antonu.org` | `10.40.0.20` | Cilium LoadBalancer, TCP25565 and UDP24454; minecraft-fabric Service |
+| Internet traffic IPFIX receiver | `10.40.0.21` | Reserved Cilium LoadBalancer UDP2055; verify live availability before activation |
 
 `10.40.0.20` is reserved in source; check live Service allocations before sync.
 It is distinct from Kubernetes API VIP `192.168.40.20`. ExternalDNS owns the new

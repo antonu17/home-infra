@@ -1,0 +1,32 @@
+# Disposable Home Assistant configuration for test_templates.py. It holds
+# synthetic FRITZ stand-ins and a test-only probe. It must never go to production.
+homeassistant:
+  time_zone: Europe/Berlin
+  packages:
+    internet_monitoring: !include repo-internet/package.yaml
+http:
+probe:
+logger:
+  default: warning
+lovelace:
+  dashboards:
+    internet-dashboard:
+      mode: yaml
+      title: Internet
+      show_in_sidebar: true
+      filename: repo-internet/dashboard.yaml
+input_number:
+  f_rx: {min: 0, max: 100000000, initial: 125000, mode: box}
+  f_tx: {min: 0, max: 100000000, initial: 400, mode: box}
+  f_cap_rx: {min: 0, max: 100000000, initial: 1000000, mode: box}
+  f_cap_tx: {min: 0, max: 100000000, initial: 50000, mode: box}
+input_boolean:
+  f_wan: {initial: true}
+template:
+  - sensor:
+      - {name: f rx, unit_of_measurement: kB/s, state: "{{ states('input_number.f_rx') }}"}
+      - {name: f tx, unit_of_measurement: kB/s, state: "{{ states('input_number.f_tx') }}"}
+      - {name: f cap rx, unit_of_measurement: kbit/s, state: "{{ states('input_number.f_cap_rx') }}"}
+      - {name: f cap tx, unit_of_measurement: kbit/s, state: "{{ states('input_number.f_cap_tx') }}"}
+      - {name: f link rx, unit_of_measurement: kbit/s, state: "1100000"}
+      - {name: f link tx, unit_of_measurement: kbit/s, state: "55000"}

@@ -14,6 +14,8 @@ See the runbook for recorded application health and remaining acceptance checks.
 - [Quantum Pi 5 experimental GPIO UART kernel backport](talos/custom-rpi5/README.md)
 - [Quantum custom Talos build history and current SD-dependent boot state](docs/quantum-talos-build-history.md)
 - [Home Assistant Kubernetes deployment and deferred migration](kubernetes/apps/home-assistant/README.md)
+- [Home Assistant Internet widget and speed-test implementation workplan](docs/internet-monitoring-workplan.md)
+- [Internet Speedtest Tracker workload](kubernetes/apps/speedtest-tracker/README.md) and [MikroTik IPFIX receiver](kubernetes/apps/internet-traffic/README.md)
 - [ADS-B receiver Kubernetes deployment](kubernetes/apps/adsb/README.md)
 - [Anki Sync Server Kubernetes deployment and data migration](kubernetes/apps/anki-sync/README.md)
 - [deCONZ / RaspBee II Kubernetes deployment](kubernetes/apps/deconz/README.md)
@@ -35,6 +37,8 @@ kubernetes/
   gateway/                   # child owns Gateway and routes
   external-dns/              # official chart values, scoped policy, optional test
   apps/home-assistant/        # Argo-managed fresh Home Assistant Container
+  apps/speedtest-tracker/     # private scheduled benchmark, initially unscheduled
+  apps/internet-traffic/      # private IPFIX receiver, activation gated on exporter validation
   apps/adsb/                  # Argo-managed RTL-SDR decoder and feeder stack
   apps/anki-sync/             # Argo-managed Python-based Anki Sync Server, initially scaled to zero
   apps/deconz/                # Argo-managed deCONZ pinned to the RaspBee II node

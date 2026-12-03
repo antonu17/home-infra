@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: internet-traffic, namespace: internet-traffic}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: internet-traffic}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: internet-traffic}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: internet-traffic
+          # Build, publish and pin a digest from collector/ before first sync.
+          image: registry.home.antonu.org/apps/internet-traffic:v0.1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: API_TOKEN
+              valueFrom:
+                secretKeyRef: {name: internet-traffic-api, key: api_token}
+            - {name: INTERFACE_MAP, value: /etc/internet-traffic/interfaces.json}
+            - {name: VALIDATED_EXPORT, value: "false"}
+          ports:
+            - {name: ipfix, containerPort: 2055, protocol: UDP}
+            - {name: http, containerPort: 8080, protocol: TCP}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: interface-map, mountPath: /etc/internet-traffic, readOnly: true}
+      volumes:
+        - name: interface-map
+          configMap: {name: internet-traffic-interfaces}

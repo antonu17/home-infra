@@ -1,5 +1,14 @@
 # Deployment secrets through Vault and ESO
 
+Internet monitoring adds `eso-speedtest-tracker` and `eso-internet-traffic`, each
+bound to its own namespace's `vault-eso` account and prefix. The existing
+`eso-home-assistant` role reads only `home-cloud/home-assistant/*`; the Tracker
+and collector tokens are copied into that HA prefix for read-only ingestion.
+`speedtest-tracker/app` supplies `APP_KEY`; `internet-traffic/api` supplies the
+collector API token. No token or app key is stored in Git. These roles and
+credentials are source-prepared only; verify Vault, ESO and API token scope before
+activation. The Tracker token must have `results:read` only.
+
 Use a separate namespaced SecretStore and Vault policy/role for each workload.
 Secret values are kept in Vault KV v2, not Git or Terraform resources/state.
 Kubernetes receives them through ESO; existing target names and keys are preserved.

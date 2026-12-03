@@ -19,6 +19,8 @@ have not yet been applied.
 | `eso-synology-csi` | `synology-csi/vault-eso` | `home-cloud/synology-csi/*` |
 | `eso-home-assistant` | `home-assistant/vault-eso` | `home-cloud/home-assistant/*` |
 | `eso-playit` (prepared) | `playit/vault-eso` | `home-cloud/playit/*` |
+| `eso-speedtest-tracker` (prepared) | `speedtest-tracker/vault-eso` | `home-cloud/speedtest-tracker/*` |
+| `eso-internet-traffic` (prepared) | `internet-traffic/vault-eso` | `home-cloud/internet-traffic/*` |
 | `eso-argocd` (prepared) | `argocd/vault-eso` | `home-cloud/argocd/*` |
 | `eso-medvault` (prepared) | `medvault/vault-eso` | `home-cloud/medvault/*` |
 
