@@ -51,7 +51,7 @@ spec:
   project: medvault
   source:
     repoURL: https://github.com/antonu17/medvault.git
-    targetRevision: 7cf913b6e28ab711b97836802b68e35237863ae6
+    targetRevision: 05d136e88c8197f652de43a69fdde948c15062f9
     path: infra/k8s/medvault
     helm:
       releaseName: medvault
