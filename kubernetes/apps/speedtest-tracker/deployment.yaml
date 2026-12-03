@@ -24,9 +24,6 @@ spec:
                   - key: kubernetes.io/hostname
                     operator: In
                     values: [talos-worker-03]
-                  - key: storage.home.antonu.org/synology-iscsi
-                    operator: In
-                    values: ["true"]
       securityContext:
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
@@ -74,7 +71,7 @@ spec:
             httpGet: {path: /api/healthcheck, port: http}
             periodSeconds: 5
             timeoutSeconds: 3
-            failureThreshold: 60
+            failureThreshold: 120
           readinessProbe:
             httpGet: {path: /api/healthcheck, port: http}
             periodSeconds: 10
@@ -90,4 +87,4 @@ spec:
             - {name: data, mountPath: /config}
       volumes:
         - name: data
-          persistentVolumeClaim: {claimName: speedtest-tracker-data}
+          persistentVolumeClaim: {claimName: speedtest-tracker-local-data}

@@ -123,7 +123,7 @@ credential provisioning, Argo syncs and actual speed tests are operator-run.
 | `docs/gitops.md`: manual sync, no automatic pruning | Preserve ownership and retention; no separate direct apply of Argo-managed workloads. |
 | `01-interfaces.rsc`, `06-interface-lists.rsc` | FRITZ!Box-facing WAN is `sfp-sfpplus1`; do not assume `ether1`. |
 | `docs/addressing.md` | Nodes are on VLAN400, `.40.40/.40.41/.40.42`; router `.40.1`; NAS `.40.5`; service space `10.40.0.0/24` is separate. |
-| `kubernetes/synology-csi/storageclass.yaml` | `synology-block`, iSCSI/ext4, `Retain`, `WaitForFirstConsumer` is available in source for a new Tracker claim. |
+| `talos/patches/worker-03-local-storage.yaml` | `/var/mnt` is available to kubelet for local volumes on worker-03. The Tracker uses it. |
 | `terraform/vault/variables.tf` | An HA ESO role is already declared. Preserve it; add only the Tracker and Internet-traffic workload roles. Verify live availability separately. |
 
 The HA README still contains older image/storage details and obsolete
@@ -173,8 +173,8 @@ profile. See [FRITZ!Box 6591 LAN guidance](https://fritz.com/apps/knowledge-base
 
 Default test placement: prefer `talos-worker-03` to avoid placing a benchmark
 beside HA on worker-02, but verify competing workload load and NIC capacity.
-Once selected, use required node affinity for that exact benchmark node, plus
-the existing iSCSI eligibility label if using CSI. A node change changes the
+Once selected, use required node affinity for that exact benchmark node. The
+local volume is on the same node. A node change changes the
 measurement baseline and requires re-acceptance. Do not silently fail over a
 benchmark between dissimilar nodes. If worker-03 lacks headroom, select a measured
 alternative in this gate; do not buy hardware or migrate workloads.
@@ -531,12 +531,12 @@ exact image, then retain only required capabilities. Do not set
 Document any root-at-startup exception; never relax the existing HA security
 context to accommodate this separate workload.
 
-Use a new 1 GiB RWO `synology-block` claim named `speedtest-tracker-data`, mounted
-at `/config`. Retain Namespace/PVC with `Prune=false,Delete=false` and retain the
-StorageClass reclaim behavior. Restrict scheduling to CSI-capable nodes using
-`storage.home.antonu.org/synology-iscsi=true`. Do not reuse or resize HA's local
-PV. SQLite history depends on the NAS; this is acceptable for monitoring and is
-not independent HA. Back up the database consistently, the app configuration and
+Use a static local PV and claim named `speedtest-tracker-local-data` (1 GiB, RWO),
+mounted at `/config`. The path is `/var/mnt/speedtest-tracker` on worker-03. iSCSI
+was too slow for the SQLite migrations (about 4 minutes on 2026-12-03). Retain
+Namespace/PV/PVC with `Prune=false,Delete=false`. Do not reuse or resize HA's local
+PV. SQLite history depends on the disk of one node; this is acceptable for monitoring
+and is not independent HA. Back up the database consistently, the app configuration and
 its encryption key to an independent encrypted backup. Retention is not backup.
 
 ### Application settings
@@ -900,7 +900,7 @@ Assertions:
 - Tracker and aggregate HTTP API are ClusterIP-only; the IPFIX LoadBalancer
   exposes only UDP2055 to the router source. Verify namespace/labels/ports/probes;
   no hostNetwork, privileged container or mounted Kubernetes service-account token.
-- New RWO PVC uses `synology-block`; retention annotations present; HA local PV,
+- New RWO PVC uses a local PV on worker-03; retention annotations present; HA local PV,
   affinity and current version unchanged.
 - Argo AppProject permits only the required source repository, destination and
   rendered kinds. No automatic sync/prune or cascading finalizer.
@@ -1000,8 +1000,8 @@ argocd app get gitops
 argocd app get home-assistant
 kubectl -n home-assistant get statefulset home-assistant
 kubectl -n home-assistant get pvc home-assistant-local-data
-kubectl get storageclass synology-block
-kubectl get nodes -L storage.home.antonu.org/synology-iscsi
+kubectl get nodes
+talosctl -n 192.168.40.42 ls /var/mnt
 ```
 
 ### Diff and review
@@ -1052,7 +1052,7 @@ workload apply. If an Application diff shows unrelated changes, stop before the 
    ```sh
    kubectl -n speedtest-tracker wait --for=condition=Ready --timeout=180s secretstore/home-cloud-vault
    kubectl -n speedtest-tracker wait --for=condition=Ready --timeout=180s externalsecret/speedtest-tracker-app
-   kubectl -n speedtest-tracker get pvc speedtest-tracker-data
+   kubectl -n speedtest-tracker get pvc speedtest-tracker-local-data
    kubectl -n speedtest-tracker rollout status deployment/speedtest-tracker --timeout=300s
    ```
 

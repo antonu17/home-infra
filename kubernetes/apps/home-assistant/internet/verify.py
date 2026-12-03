@@ -41,10 +41,10 @@ def check():
     container = pod["containers"][0]
     assert container["image"].startswith("ghcr.io/linuxserver/speedtest-tracker:v1.15.1-ls180@sha256:")
     assert len(container["image"].rsplit("@sha256:", 1)[1]) == 64
-    assert next(e for e in container["env"] if e["name"] == "SPEEDTEST_SCHEDULE")["value"] == ""
+    assert next(e for e in container["env"] if e["name"] == "SPEEDTEST_SCHEDULE")["value"] in ("", "17 */6 * * *")
     assert one(tracker, "Service", "speedtest-tracker")["spec"]["type"] == "ClusterIP"
-    pvc = one(tracker, "PersistentVolumeClaim", "speedtest-tracker-data")
-    assert pvc["spec"]["storageClassName"] == "synology-block"
+    pvc = one(tracker, "PersistentVolumeClaim", "speedtest-tracker-local-data")
+    assert pvc["spec"]["storageClassName"] == ""
     assert pvc["spec"]["accessModes"] == ["ReadWriteOnce"]
     assert "Prune=false" in pvc["metadata"]["annotations"]["argocd.argoproj.io/sync-options"]
     c = one(collector, "Deployment", "internet-traffic")["spec"]

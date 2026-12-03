@@ -5,7 +5,7 @@ This Argo-owned singleton provides scheduled benchmark history. The initial
 (checked locally on 2026-12-03). The upstream multi-architecture GHCR image is
 pinned to digest `sha256:3851956ddff5b230a096c5414bfdf005e91aff3af48da9bcb4327dc41eff49e4`.
 Verify
-worker-03 architecture, wired NIC, CPU headroom and `synology-iscsi` label before
+worker-03 architecture, wired NIC and CPU headroom before
 first sync. This source has not been deployed or benchmarked.
 
 ## Verified locally (2026-12-03, pinned image, no egress)
@@ -22,8 +22,10 @@ first sync. This source has not been deployed or benchmarked.
 
 ## Configuration
 
-- `speedtest-tracker-data`: 1 GiB RWO `synology-block`, PV reclaim `Retain`.
-  Namespace and PVC have Argo prune protection; NAS retention is not backup.
+- `speedtest-tracker-local-data`: 1 GiB RWO local PV at `/var/mnt/speedtest-tracker`
+  on `talos-worker-03`, PV reclaim `Retain`. Kubernetes does not create the directory.
+  It must exist, with owner 1000:1000, before the first start.
+  Namespace and PVC have Argo prune protection; retention is not backup.
 - `/config` holds SQLite and app state. Back it up consistently with `APP_KEY`
   to independent encrypted storage before enabling scheduled tests.
 - Vault `home-cloud/speedtest-tracker/app` supplies `APP_KEY`, `ADMIN_NAME`,
