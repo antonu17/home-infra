@@ -4,8 +4,9 @@
 
 The repository contains the three workload packages, native HA package and
 dashboard fragments, scoped Vault/ESO identities, the IPFIX collector and the
-RouterOS Traffic Flow source. None of the new resources or router changes is
-deployed. The Tracker multi-architecture digest is pinned from upstream GHCR.
+RouterOS Traffic Flow source. The Tracker and the HA package are deployed. The
+FRITZ!Box integration, the home card and phase B (collector and router changes) are
+not. The Tracker multi-architecture digest is pinned from upstream GHCR.
 
 Offline evidence on 2026-12-03, with synthetic data and no live system:
 
@@ -19,10 +20,9 @@ Offline evidence on 2026-12-03, with synthetic data and no live system:
   `kubernetes/apps/home-assistant/internet/test_templates.py`.
 - Structural render: `kubernetes/apps/home-assistant/internet/verify.py`.
 
-Open before activation: the collector image build and digest, FRITZ entity
-mapping and capacity semantics, RouterOS interface IDs and IPFIX field and NAT
-coverage on the live firmware, benchmark node suitability, Vault credentials, and
-the FastTrack throughput/CPU gate. The HA home card still requires a private UI
+Open: the collector image build and digest, FRITZ entity mapping and capacity
+semantics, RouterOS interface IDs and IPFIX field and NAT coverage on the live
+firmware, benchmark node suitability, and the FastTrack throughput/CPU gate. The HA home card still requires a private UI
 edit. File09 keeps `WAN FastTrack` enabled until the gate is accepted.
 
 Planning baseline: **2026-11-10**. Deliverables are a compact Internet widget on

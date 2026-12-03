@@ -1,12 +1,12 @@
 # Speedtest Tracker
 
-This Argo-owned singleton provides scheduled benchmark history. The initial
-`SPEEDTEST_SCHEDULE` is empty. An empty value starts no test in the pinned image
-(checked locally on 2026-12-03). The upstream multi-architecture GHCR image is
+This Argo-owned singleton provides scheduled benchmark history. The schedule is
+`17 */6 * * *` (Europe/Berlin). An empty `SPEEDTEST_SCHEDULE` stops the scheduled
+tests. The upstream multi-architecture GHCR image is
 pinned to digest `sha256:3851956ddff5b230a096c5414bfdf005e91aff3af48da9bcb4327dc41eff49e4`.
-Verify
-worker-03 architecture, wired NIC and CPU headroom before
-first sync. This source has not been deployed or benchmarked.
+
+Deployed on 2026-12-03 on `talos-worker-03`. The first test gave 265 Mbit/s download,
+49 Mbit/s upload and 9 ms ping, and used 209 MB. No wired client comparison is recorded.
 
 ## Verified locally (2026-12-03, pinned image, no egress)
 

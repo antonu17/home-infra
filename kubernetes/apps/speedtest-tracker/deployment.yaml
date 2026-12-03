@@ -43,7 +43,7 @@ spec:
             - {name: DB_CONNECTION, value: sqlite}
             - {name: APP_URL, value: "http://localhost:8088"}
             - {name: PUBLIC_DASHBOARD, value: "false"}
-            - {name: SPEEDTEST_SCHEDULE, value: ""}
+            - {name: SPEEDTEST_SCHEDULE, value: "17 */6 * * *"}
             - {name: PRUNE_RESULTS_OLDER_THAN, value: "0"}
             - name: APP_KEY
               valueFrom:
