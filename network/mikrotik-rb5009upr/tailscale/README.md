@@ -7,13 +7,14 @@ The desired subnet router advertises:
 - `10.40.0.0/24` — Kubernetes services
 - `192.168.40.0/24` — Home Cloud VLAN
 - `192.168.100.0/24` — Home VLAN
+- `192.168.88.0/24` — Management VLAN
+- `192.168.178.1/32` — FRITZ!Box
 
-Exit-node advertising is enabled in the desired configuration. No Guest, IoT or infrastructure-management
-subnet is advertised. Tailnet route approval and access policy remain operator-owned.
+Exit-node advertising is enabled in the desired configuration. No Guest or IoT subnet is advertised. Tailnet route approval and access policy remain operator-owned.
 
 ## Design and ownership
 
-`16-tailscale-network.rsc` owns an isolated bridge, VETH, gateway, three address-list
+`16-tailscale-network.rsc` owns an isolated bridge, VETH, gateway, four address-list
 entries and five firewall rules. `17-tailscale-container.rsc` owns the container
 and persistent state mount. File09 preserves their position before default deny
 when later re-imported; it does not create them. Names/comments identify objects
@@ -31,13 +32,13 @@ Proposed new transit allocation (must be confirmed unused before import):
 | `bridge-tailscale` | `172.31.255.1/30` |
 | `veth-tailscale` | `172.31.255.2/30`, gateway `.1` |
 | `tailscale-home` | VETH only; no physical ports |
-| `TAILSCALE-SUBNETS` | The exact three advertised networks above |
+| `TAILSCALE-SUBNETS` | The advertised networks above, without the FRITZ!Box (it uses the WAN rule) |
 
 The bridge is separate from the VLAN-aware LAN bridge and is not a member of
 LAN/REMOTE lists. Kernel-mode Tailscale handles all IP protocols, including ICMP,
 SMB and storage traffic. Its subnet-route SNAT makes authenticated client traffic
-arrive at RouterOS from `172.31.255.2`; the firewall allows that source to the three
-advertised networks and their router addresses. Tailnet grants/ACLs must restrict
+arrive at RouterOS from `172.31.255.2`; the firewall allows that source to these
+networks and their router addresses. Tailnet grants/ACLs must restrict
 who can use these routes: RouterOS cannot distinguish clients after this SNAT.
 No internal RouterOS NAT or `100.64.0.0/10` return route is needed.
 
@@ -154,13 +155,13 @@ Inside the container:
 
 ```sh
 tailscale up --hostname=home-rb5009 --accept-dns=false --accept-routes=false \
-  --advertise-routes=10.40.0.0/24,192.168.40.0/24,192.168.100.0/24 \
+  --advertise-routes=10.40.0.0/24,192.168.40.0/24,192.168.88.0/24,192.168.100.0/24,192.168.178.1/32 \
   --snat-subnet-routes=true --advertise-exit-node=true
 ```
 
 Open the displayed login URL privately and authenticate with your existing tailnet.
 No auth key is embedded in the repository. In the Tailscale admin console, approve
-exactly the three routes on `home-rb5009` and review existing grants/ACLs for intended
+exactly these routes on `home-rb5009` and review existing grants/ACLs for intended
 users. Existing Synology approvals do not automatically approve the replacement.
 Review node key expiry for this unattended router using your normal tailnet policy.
 
@@ -171,7 +172,7 @@ run inside the container:
 sh /usr/local/bin/configure-tailscale
 ```
 
-This restores the three routes, enables exit-node advertising, and disables DNS
+This restores the routes, enables exit-node advertising, and disables DNS
 acceptance and route acceptance. It does not log out or create a new identity. The daemon
 reuses its persisted preferences on boot; no startup authentication is required.
 Keep existing tailnet DNS settings initially. If the tailnet uses a home resolver,
@@ -212,7 +213,7 @@ survive a later planned container restart; no router reboot is required for setu
 
 Exit-node advertising is enabled by both initial login and the checked-in
 reconciliation script. In the admin console, approve exit-node use on
-`home-rb5009` as well as its three subnet routes. Review tailnet permissions,
+`home-rb5009` as well as its subnet routes. Review tailnet permissions,
 select this exit node on a test client, and test Internet, DNS and home services.
 Advertising does not automatically select it on clients.
 

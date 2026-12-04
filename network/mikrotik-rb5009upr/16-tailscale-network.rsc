@@ -11,6 +11,7 @@
 :if ([:len [/ip firewall address-list find where list="TAILSCALE-SUBNETS" and address="10.40.0.0/24"]] > 1) do={ :error "Duplicate managed Tailscale object: /ip firewall address-list" }
 :if ([:len [/ip firewall address-list find where list="TAILSCALE-SUBNETS" and address="192.168.40.0/24"]] > 1) do={ :error "Duplicate managed Tailscale object: /ip firewall address-list" }
 :if ([:len [/ip firewall address-list find where list="TAILSCALE-SUBNETS" and address="192.168.100.0/24"]] > 1) do={ :error "Duplicate managed Tailscale object: /ip firewall address-list" }
+:if ([:len [/ip firewall address-list find where list="TAILSCALE-SUBNETS" and address="192.168.88.0/24"]] > 1) do={ :error "Duplicate managed Tailscale object: /ip firewall address-list" }
 :if ([:len [/ip firewall filter find where comment="Tailscale transit DNS UDP"]] > 1) do={ :error "Duplicate managed Tailscale object: /ip firewall filter" }
 :if ([:len [/ip firewall filter find where comment="Tailscale transit DNS TCP"]] > 1) do={ :error "Duplicate managed Tailscale object: /ip firewall filter" }
 :if ([:len [/ip firewall filter find where comment="Tailscale advertised router access"]] > 1) do={ :error "Duplicate managed Tailscale object: /ip firewall filter" }
@@ -34,7 +35,7 @@
 }
 :foreach row in=[/ip firewall address-list find where list="TAILSCALE-SUBNETS"] do={
     :local subnet [/ip firewall address-list get $row address]
-    :if (($subnet != "10.40.0.0/25") && ($subnet != "10.40.0.0/24") && ($subnet != "192.168.40.0/24") && ($subnet != "192.168.100.0/24")) do={ :error "Unexpected TAILSCALE-SUBNETS member; review scope" }
+    :if (($subnet != "10.40.0.0/25") && ($subnet != "10.40.0.0/24") && ($subnet != "192.168.40.0/24") && ($subnet != "192.168.100.0/24") && ($subnet != "192.168.88.0/24")) do={ :error "Unexpected TAILSCALE-SUBNETS member; review scope" }
     :if ([/ip firewall address-list get $row dynamic] = true) do={ :error "Tailscale subnet entries must be static" }
 }
 
@@ -103,6 +104,16 @@
     } else={
         :if ([/ip firewall address-list get $existing dynamic] = true) do={ :error "Tailscale subnet entry must be static" }
         /ip firewall address-list set $existing list=TAILSCALE-SUBNETS address=192.168.100.0/24 disabled=no comment="Home VLAN"
+    }
+}
+
+:do {
+    :local existing [/ip firewall address-list find where list="TAILSCALE-SUBNETS" and address="192.168.88.0/24"]
+    :if ([:len $existing] = 0) do={
+        /ip firewall address-list add list=TAILSCALE-SUBNETS address=192.168.88.0/24 disabled=no comment="Management VLAN"
+    } else={
+        :if ([/ip firewall address-list get $existing dynamic] = true) do={ :error "Tailscale subnet entry must be static" }
+        /ip firewall address-list set $existing list=TAILSCALE-SUBNETS address=192.168.88.0/24 disabled=no comment="Management VLAN"
     }
 }
 

@@ -53,6 +53,7 @@
 :if ([:len [/ip firewall filter find where comment="Home NAS access" or comment="Home NAS web services"]] > 1) do={ :error "Duplicate firewall comment: Home NAS access" }
 :if ([:len [/ip firewall filter find where comment="input established related"]] > 1) do={ :error "Duplicate firewall comment: input established related" }
 :if ([:len [/ip firewall filter find where comment="input invalid"]] > 1) do={ :error "Duplicate firewall comment: input invalid" }
+:if ([:len [/ip firewall filter find where comment="router loopback"]] > 1) do={ :error "Duplicate firewall comment: router loopback" }
 :if ([:len [/ip firewall filter find where comment="Home router management"]] > 1) do={ :error "Duplicate firewall comment: Home router management" }
 :if ([:len [/ip firewall filter find where comment="Home router diagnostics"]] > 1) do={ :error "Duplicate firewall comment: Home router diagnostics" }
 :if ([:len [/ip firewall filter find where comment="DHCP client requests incl 0.0.0.0"]] > 1) do={ :error "Duplicate firewall comment: DHCP client requests incl 0.0.0.0" }
@@ -108,6 +109,16 @@
         :set existing [/ip firewall filter find where comment="input invalid"]
     }
     /ip firewall filter set $existing !src-address !dst-address !src-address-list !dst-address-list !in-interface !out-interface !in-interface-list !out-interface-list !protocol !src-port !dst-port !connection-mark !connection-nat-state !ipsec-policy !routing-mark !tcp-flags !icmp-options !limit !dst-limit !time chain=input action=drop connection-state=invalid comment="input invalid" disabled=no log=no log-prefix=""
+}
+
+:do {
+    :local existing [/ip firewall filter find where comment="router loopback"]
+    :if ([:len $existing] > 1) do={ :error "Duplicate /ip firewall filter object: comment=router loopback" }
+    :if ([:len $existing] = 0) do={
+        /ip firewall filter add chain=input disabled=yes comment="router loopback"
+        :set existing [/ip firewall filter find where comment="router loopback"]
+    }
+    /ip firewall filter set $existing !src-address !dst-address !src-address-list !dst-address-list !in-interface-list !out-interface !out-interface-list !protocol !src-port !dst-port !connection-state !connection-mark !connection-nat-state !ipsec-policy !routing-mark !tcp-flags !icmp-options !limit !dst-limit !time chain=input action=accept in-interface=lo comment="router loopback" disabled=no log=no log-prefix=""
 }
 
 :do {
@@ -657,6 +668,7 @@
         "DHCP client requests incl 0.0.0.0";
         "Home router diagnostics";
         "Home router management";
+        "router loopback";
         "input invalid";
         "input established related";
         "Cloud other routed multicast deny";
