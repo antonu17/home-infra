@@ -27,12 +27,12 @@ missing key, null, an empty string and a zero value as "no value".
   address must not be unspecified, link-local or multicast.
 - Traffic that enters or leaves the router itself (interface ID 0) goes to
   `unattributed` and is not a fault. Traffic on another unmapped interface also goes to
-  `unattributed`. Router containers use such interfaces all the time, so a small share
-  is accepted. A VLAN interface with a new ID must not look complete, so more than
+  `unattributed`, and a small share is accepted. A VLAN interface with a new ID must not look complete, so more than
   10 % of the window bytes on unmapped interfaces makes the coverage `incomplete`.
   Traffic between two LAN interfaces is ignored.
-- Tailscale exit-node traffic uses an interface of the router container. It is in
-  `unattributed` and can set `incomplete` if it exceeds the 10 % limit.
+- `containers` in `interfaces.json` lists the interfaces of the router containers
+  (Tailscale 23, Pi-hole 25). Their traffic is in `unattributed` and does not set
+  `incomplete`. If you create a container bridge again, update its ID.
 
 ## Window and coverage
 
@@ -66,18 +66,18 @@ does not detect UDP loss between the router and the pod.
 
 ## Image
 
-The Deployment pins `registry.home.antonu.org/apps/internet-traffic:v0.1.1`. The
+The Deployment pins `registry.home.antonu.org/apps/internet-traffic:v0.1.2`. The
 image is multi-architecture because the cluster has AMD64 and ARM64 workers. Build
 and push (operator-run, live registry write):
 
 ```sh
 docker buildx build --platform linux/amd64,linux/arm64 \
-  -t registry.home.antonu.org/apps/internet-traffic:v0.1.1 --push \
+  -t registry.home.antonu.org/apps/internet-traffic:v0.1.2 --push \
   kubernetes/apps/internet-traffic/collector
 ```
 
 Read the index digest from the registry output. Replace the tag in
-`deployment.yaml` with `v0.1.1@sha256:<digest>` before the first sync.
+`deployment.yaml` with `v0.1.2@sha256:<digest>` before the first sync.
 
 ## Tests
 

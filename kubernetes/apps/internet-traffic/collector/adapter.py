@@ -123,6 +123,7 @@ class Aggregator:
     def __init__(self, mapping, validated=False, started=None):
         self.wan = mapping.get("wan")
         self.vlans = mapping.get("vlans", {})
+        self.containers = set(mapping.get("containers", []))
         self.validated = validated
         self.started = time.time() if started is None else started
         self.rows = deque()  # (received, start, end, count, direction, vlan, client, key, unmapped_interface)
@@ -203,7 +204,7 @@ class Aggregator:
             if client:
                 self.clients[client] += 1
             self.keys.add(key)
-            unmapped = lan_if if vlan is None and lan_if != ROUTER_INTERFACE else None
+            unmapped = lan_if if vlan is None and lan_if != ROUTER_INTERFACE and lan_if not in self.containers else None
             self.rows.append((now, start, end, count, direction, vlan, client, key, unmapped))
 
     def _error(self, now):

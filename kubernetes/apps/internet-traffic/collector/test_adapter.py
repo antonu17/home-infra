@@ -353,6 +353,16 @@ class AdapterTest(unittest.TestCase):
         self.assertEqual(a.errors, 0)
         self.assertEqual(len(a.rows), 0)
 
+    def test_known_container_interface_does_not_make_coverage_incomplete(self):
+        for containers, coverage, unmapped in (([], "incomplete", [23]), ([23], "ok", [])):
+            a = Aggregator({**MAP, "containers": containers}, validated=True, started=START_AT)
+            a.ingest(flow(100, 2, "192.168.100.60", "8.8.8.8"), NOW)
+            a.ingest(flow(23, 2, "172.31.255.2", "8.8.8.8", sequence=2), NOW)
+            result = a.snapshot(QUERY)
+            self.assertEqual(result["coverage"], coverage)
+            self.assertEqual(result["unmapped_interfaces"], unmapped)
+            self.assertEqual(result["unattributed"]["upload"], 1.0)
+
     def test_uptime_wrap_with_end_20_s_before_now(self):
         wrap = 2**32
         init = (NOW - 5_000_000) * 1000
