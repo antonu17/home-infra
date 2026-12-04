@@ -6,12 +6,10 @@ ClusterIP TCP8080. Cilium LoadBalancer `10.40.0.21/UDP2055` accepts only the
 router `192.168.40.1`. The adapter does not log or persist destinations or raw
 flows. A restart clears the window.
 
-The source is gated. `interfaces.json` holds no verified interface IDs,
-`VALIDATED_EXPORT=false` and the image is not published. The API reports
-`unverified` until the router values and the image digest are set. The ordered
-activation list is in
+Deployed on 2026-12-04. `interfaces.json` holds the RouterOS interface IDs of the WAN
+and the five VLAN interfaces. The measured accuracy and the activation order are in
 [`docs/internet-monitoring-workplan.md`](../../../docs/internet-monitoring-workplan.md),
-section 11.
+sections 5a and 11.
 
 ## Decoder mapping
 
@@ -68,18 +66,18 @@ does not detect UDP loss between the router and the pod.
 
 ## Image
 
-The Deployment pins `registry.home.antonu.org/apps/internet-traffic:v0.1.0`. The
+The Deployment pins `registry.home.antonu.org/apps/internet-traffic:v0.1.1`. The
 image is multi-architecture because the cluster has AMD64 and ARM64 workers. Build
 and push (operator-run, live registry write):
 
 ```sh
 docker buildx build --platform linux/amd64,linux/arm64 \
-  -t registry.home.antonu.org/apps/internet-traffic:v0.1.0 --push \
+  -t registry.home.antonu.org/apps/internet-traffic:v0.1.1 --push \
   kubernetes/apps/internet-traffic/collector
 ```
 
 Read the index digest from the registry output. Replace the tag in
-`deployment.yaml` with `v0.1.0@sha256:<digest>` before the first sync.
+`deployment.yaml` with `v0.1.1@sha256:<digest>` before the first sync.
 
 ## Tests
 
@@ -91,5 +89,5 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s kubernetes/apps/intern
 python3 kubernetes/apps/internet-traffic/collector/verify_image.py
 ```
 
-No live acceptance is recorded. The RouterOS field set is an assumption from the
-RouterOS documentation until a router capture confirms it.
+RouterOS 7.24.5 sends the post-NAT, uptime and interface fields that the adapter needs.
+IPv6 link traffic has the WAN as input and output interface; the adapter ignores it.

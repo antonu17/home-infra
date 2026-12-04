@@ -26,7 +26,7 @@ spec:
               valueFrom:
                 secretKeyRef: {name: internet-traffic-api, key: api_token}
             - {name: INTERFACE_MAP, value: /etc/internet-traffic/interfaces.json}
-            - {name: VALIDATED_EXPORT, value: "false"}
+            - {name: VALIDATED_EXPORT, value: "true"}
           ports:
             - {name: ipfix, containerPort: 2055, protocol: UDP}
             - {name: http, containerPort: 8080, protocol: TCP}

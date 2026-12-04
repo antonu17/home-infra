@@ -4,9 +4,9 @@
 
 The repository contains the three workload packages, native HA package and
 dashboard fragments, scoped Vault/ESO identities, the IPFIX collector and the
-RouterOS Traffic Flow source. The Tracker and the HA package are deployed. The
-FRITZ!Box integration, the home card and phase B (collector and router changes) are
-not. The Tracker multi-architecture digest is pinned from upstream GHCR.
+RouterOS Traffic Flow source. The Tracker, the HA package, the collector and the
+router export are deployed (phase B on 2026-12-04). The FRITZ!Box integration and the
+home card are not. The Tracker multi-architecture digest is pinned from upstream GHCR.
 
 Offline evidence on 2026-12-03, with synthetic data and no live system:
 
@@ -20,10 +20,8 @@ Offline evidence on 2026-12-03, with synthetic data and no live system:
   `kubernetes/apps/home-assistant/internet/test_templates.py`.
 - Structural render: `kubernetes/apps/home-assistant/internet/verify.py`.
 
-Open: the collector image build and digest, FRITZ entity mapping and capacity
-semantics, RouterOS interface IDs and IPFIX field and NAT coverage on the live
-firmware, benchmark node suitability, and the FastTrack throughput/CPU gate. The HA home card still requires a private UI
-edit. File09 keeps `WAN FastTrack` enabled until the gate is accepted.
+Open: FRITZ entity mapping and capacity semantics, a comparison with the FRITZ totals,
+and 24 hours of collector and router observation. `WAN FastTrack` stays enabled.
 
 Planning baseline: **2026-11-10**. Deliverables are a compact Internet widget on
 the existing Home Assistant home view and a separate Internet detail dashboard.
@@ -38,8 +36,8 @@ Implement the following architecture:
    down/up rates, connection state and current total WAN traffic from
    `192.168.178.1`. Provider profile/tariff values remain separate metadata.
 2. **MikroTik telemetry** supplies current traffic by client IP where accurate
-   accounting is feasible; otherwise by VLAN, always Internet-only. A controlled
-   FastTrack change with a performance gate is the selected plan (section 5a).
+   accounting is feasible; otherwise by VLAN, always Internet-only.
+   FastTrack stays enabled (section 5a).
 3. **Speedtest Tracker in Kubernetes** runs the official Ookla CLI four times
    daily and persists results in SQLite. Home Assistant reads its authenticated
    results API; polling the API must never initiate a test.
@@ -94,7 +92,7 @@ speed-test throughput must not share one ambiguous “Internet speed” value.
 
 | Option | Decision |
 |---|---|
-| FRITZ!Box + MikroTik telemetry + Tracker + HA | Selected sources. FRITZ uses the native integration; MikroTik exports IPFIX to a small Kubernetes collector/aggregate API, with a controlled FastTrack change. |
+| FRITZ!Box + MikroTik telemetry + Tracker + HA | Selected sources. FRITZ uses the native integration; MikroTik exports IPFIX to a small Kubernetes collector/aggregate API. FastTrack stays enabled. |
 | Linked `speedtest-exporter` + Prometheus | Suitable when Prometheus already exists. Here it adds a database/query bridge for one feature or requires custom result caching. |
 | Native HA Speedtest.net | Smallest footprint, but uses Python `speedtest-cli`, not the official Ookla CLI. Keep as an explicitly accepted fallback if avoiding the Tracker workload is more valuable than measurement consistency. |
 | Speed test inside MikroTik | Defer. Shares CPU/memory with routing, DNS and other router containers; adds router lifecycle work and can measure container/CPU limits. |
@@ -241,8 +239,7 @@ Matter, Cilium, Gateway or platform versions. For the selected MikroTik
 accounting/export path, prepare an idempotent telemetry source
 file under `network/mikrotik-rb5009upr/` using the next unused sequence number,
 integrating its ordering/ownership with files07/09 and the router README. Keep
-credentials outside that file. Prepare the selected FastTrack change separately
-under section 5a's performance gate, not as a hidden side effect of telemetry setup.
+credentials outside that file. Do not change `WAN FastTrack` (section 5a).
 
 ## 5. Passive FRITZ!Box telemetry
 
@@ -351,15 +348,14 @@ and same-VLAN transfers must not inflate either view. Record
 returned data. A VLAN interface graph is not an acceptable substitute.
 
 Source file09 enables `WAN FastTrack`. MikroTik documents that FastTracked traffic
-bypasses Traffic Flow and normal firewall/queue accounting. A NetFlow/IPFIX
-collector alone therefore cannot promise full traffic attribution. Do not deploy
-one and call its partial samples “actual consumption”. Do not run continuous
-Torch/sniffer sessions or add simple queues merely to obtain counters; those can
-change the forwarding path. [RouterOS packet flow](https://help.mikrotik.com/docs/spaces/ROS/pages/328227/Packet%2BFlow%2Bin%2BRouterOS).
+bypasses Traffic Flow. RouterOS 7.24.5 on this RB5009 counts it: see the measurement
+below. Do not run continuous Torch/sniffer sessions or add simple queues to obtain
+counters; those can change the forwarding path.
+[RouterOS packet flow](https://help.mikrotik.com/docs/spaces/ROS/pages/328227/Packet%2BFlow%2Bin%2BRouterOS).
 
 | Method | Plan decision |
 |---|---|
-| Traffic Flow/IPFIX → Kubernetes collector | Selected per-IP approach, conditional on the FastTrack/performance gate below. Aggregate the same WAN-filtered records by VLAN for fallback. |
+| Traffic Flow/IPFIX → Kubernetes collector | Selected per-IP approach, with `WAN FastTrack` enabled. Aggregate the same WAN-filtered records by VLAN for fallback. |
 | Poll connection table / per-connection rates | Optional bounded feasibility check with FastTrack preserved, not the default authoritative meter. Short connections can disappear between polls; coverage needs proof. |
 | SNMP VLAN interface counters | Diagnostic only. Includes local routed traffic and cannot establish each VLAN's Internet usage. |
 
@@ -370,39 +366,25 @@ flows, NAT, IPv6, resets and connection churn; if coverage fails, reject it as
 an authoritative meter rather than compensating with guessed multipliers.
 [Connection counters](https://help.mikrotik.com/docs/spaces/ROS/pages/130220087/Connection%2Btracking).
 
-### FastTrack and performance decision
+### FastTrack decision (measured 2026-12-04)
 
-The selected design permits preparing a controlled FastTrack change; live
-activation remains operator-run and conditional on performance acceptance.
-Complete software flow accounting requires the measured traffic to traverse the
-accounting path. Prepare a reviewable file09 change scoped to the measured WAN
-traffic, with throughput/CPU/latency acceptance and rollback. A subset exclusion
-measures only that subset; whole-house attribution needs complete coverage.
-Changing granularity to VLAN does **not** remove this constraint.
+**CAUTION: Do not disable `WAN FastTrack` for accounting. Downloads decrease to a few
+Mbit/s.** The tests used Speedtest Tracker on worker-03, RouterOS 7.24.5:
 
-For whole-house coverage the owned `WAN FastTrack` rule must be disabled. File09
-keeps the rule enabled until the performance gate passes. The cutover disables the
-rule by its comment, outside file09. Rollback enables it the same way. The
-commands are in section 11, phase B. An import of file09 enables the rule again.
-After acceptance, change file09 to the disabled state, keeping the rule
-identity and order and the following established/related accept rule. Inventory
-any other acceleration affecting the measured IPv4/IPv6 path before activation;
-do not alter unrelated rules or use the previously rejected `hw-offload` parameter.
+| FastTrack | Download | Upload | Router CPU (peak) |
+|---|---|---|---|
+| Enabled | 266 Mbit/s | 49 Mbit/s | 13 % |
+| Disabled | 5 to 39 Mbit/s | 49 Mbit/s | 17 % |
+| Disabled, Traffic Flow disabled | 6 Mbit/s | 49 Mbit/s | 9 % |
 
-Existing FastTracked sessions can persist until expiry. Test fresh connections
-and allow old sessions to expire; do not flush conntrack. Reject activation if
-representative full-speed traffic, concurrent household use and CPU/latency
-measurements show insufficient headroom. If the change fails acceptance,
-restore FastTrack and show “Client/VLAN Internet attribution
-unavailable”; FRITZ totals, physical-link readings and scheduled tests still work.
-No partial counters or local-traffic totals may be presented as that feature.
+The cause of the slow forwarding path is unknown. The CPU and the firewall drop rules
+are not the cause. FastTrack hides this problem, so a new exclusion from FastTrack can
+make that traffic slow.
 
-Capture an acceleration-enabled baseline before the change, without Torch or
-sniffers. Initial acceptance targets: no more than 10% sustained throughput loss
-under comparable tests, no sustained router CPU above 80%, no packet loss or
-material latency regression under representative concurrent use. These are
-deployment gates, not promises about RB5009 capacity. Record measured results;
-if the baseline already exceeds a limit, resolve the test conditions first.
+With FastTrack enabled, Traffic Flow is complete. In two tests the collector counted
+262 MB and 229 MB. The router FastTrack counter showed 264 MB and 229 MB. A download of
+20 Mbit/s for 210 s gave a reading of about 20 Mbit/s, so the byte counter is not
+cumulative. Do this check again after a RouterOS upgrade.
 
 ### Collector implementation contract
 
@@ -966,18 +948,13 @@ sources; do not copy private production configuration into test fixtures.
 10. Render the actual home-view widget and detail dashboard on mobile/desktop;
     verify navigation, dark/light theme, unknown/stale states and no token exposure.
 
-MikroTik acceptance is an additional controlled sequence: baseline with FastTrack,
-then the reviewed accounting-path change, fresh-session tests, and performance
-comparison. Verify two clients downloading/uploading separately and simultaneously,
-short TCP/UDP sessions, IPv6 if available, and local NAS transfers. WAN-only totals
-must exclude local transfers; IP/VLAN directions must remain correct. Compare
-matched 60-second windows against FRITZ totals. Record acceptable differences and
-unattributed traffic rather than forcing the figures to match. Observe at least
-24 hours of collector/router resource use before treating the breakdown as accepted.
+MikroTik acceptance: compare the collector with the FastTrack counter and the FRITZ
+totals. Verify two clients at the same time, IPv6, and local NAS transfers. WAN-only
+totals must exclude local transfers. Record the differences. Observe at least 24 hours
+of collector/router resource use before treating the breakdown as accepted.
 
 Do not disconnect WAN, reboot FRITZ/MikroTik, stop HA or delete PVCs to manufacture
-test cases. The selected controlled FastTrack change is limited to the MikroTik
-accounting/performance sequence; do not alter it for unrelated tests.
+test cases. Do not disable `WAN FastTrack`.
 Local tests and deployment readiness are not
 evidence of successful measurement or dashboard acceptance.
 
@@ -1120,54 +1097,19 @@ workload apply. If an Application diff shows unrelated changes, stop before the 
    ```
 
    The Service must have the address `10.40.0.21`.
-4. Record the baseline with FastTrack enabled: router CPU and wired throughput.
-   Do not use Torch or a sniffer.
-5. Do the router preflight, then import `27-internet-traffic-flow.rsc`. See the
-   [router runbook](../network/mikrotik-rb5009upr/README.md).
-6. Read the collector data. Start the port-forward in the first terminal:
+4. Do the router preflight, then import `27-internet-traffic-flow.rsc`. See the
+   [router runbook](../network/mikrotik-rb5009upr/README.md). Keep `WAN FastTrack` enabled.
+5. Run a speed test. Compare the collector rate multiplied by 60 s with the increase of
+   `ipv4-fasttrack-bytes` in `/ip settings`. `errors` must not increase, and
+   `unmapped_interfaces` must show only router containers.
+6. If the values agree, set `VALIDATED_EXPORT` to `"true"`, commit, push and sync
+   `internet-traffic`. The HA client tables show data after about 120 s.
 
-   ```sh
-   kubectl -n internet-traffic port-forward --address 127.0.0.1 service/internet-traffic 8089:8080
-   ```
+To stop the export, disable the target:
 
-   Run the `curl` command in a second terminal. It does not print the token.
-
-   ```sh
-   curl -sS -K - http://127.0.0.1:8089/v1/current <<EOT | jq .
-   header = "Authorization: Bearer $(kubectl -n internet-traffic get secret internet-traffic-api -o jsonpath='{.data.api_token}' | base64 -d)"
-   EOT
-   ```
-
-   Download a file from one known client for at least three minutes. Examine these values:
-
-   | Value | Correct result | If it is different |
-   |---|---|---|
-   | `errors` | Does not increase | The time or interface fields are different. Correct `mapping.yaml` or `adapter.py` |
-   | `top_clients` | Shows the known client | Field 226 is missing, or the VLAN ID is incorrect |
-   | `unmapped_interfaces` | Only interfaces of router containers | An ID in `interfaces.json` is incorrect. Correct `interfaces.json`, then do steps 2 and 3 again |
-   | `max_export_lag_seconds` | Less than 60 | The flow start does not reset, or the export is late |
-
-   `coverage` is `unverified` until step 9. FastTrack is still enabled, so the rates are too low.
-   Stop the port-forward after the check.
-7. In the performance window, disable the rule. Do not flush connection tracking.
-
-   ```routeros
-   /ip firewall filter disable [find where comment="WAN FastTrack"]
-   ```
-
-8. Use new connections. Compare throughput, CPU and latency with the baseline and the
-   limits in section 5a. Download a file of known size: the rate and the FRITZ rate must
-   agree in the same 60 s window. A result that increases again and again for one
-   transfer shows that `bytes` is cumulative; stop in that case.
-9. If the gate passes, set `VALIDATED_EXPORT` to `"true"` and change the FastTrack rule in
-   file09 to `disabled=yes`. Commit, push and sync `internet-traffic`. The HA client tables
-   show data after about 120 s, without more changes.
-10. If the gate fails, enable the rule again and disable only the new IPFIX target:
-
-    ```routeros
-    /ip firewall filter enable [find where comment="WAN FastTrack"]
-    /ip traffic-flow target disable [find where dst-address=10.40.0.21]
-    ```
+```routeros
+/ip traffic-flow target disable [find where dst-address=10.40.0.21]
+```
 
 Record the image digest, the router interface IDs and the results in the collector runbook.
 
@@ -1182,11 +1124,8 @@ Record the image digest, the router interface IDs and the results in the collect
   controlled reload. Keep HA's existing data and integration registry intact.
 - Restore older Tracker application code only after checking database migration
   compatibility; a Git image rollback is not automatically a database downgrade.
-- On a MikroTik performance regression, enable the owned `WAN FastTrack` rule by
-  its comment and disable only the new exporter/target as documented in the
-  telemetry runbook. Preserve firewall ordering and other collectors; do not
-  flush connections or reset counters. Mark IP/VLAN attribution unavailable once
-  accelerated traffic is no longer fully measured. FRITZ telemetry remains usable.
+- On a MikroTik performance regression, disable the IPFIX target and keep `WAN FastTrack`
+  enabled. Do not flush connections or reset counters. FRITZ telemetry remains usable.
 - Stop on unexpected PVC/PV operations, ESO ownership conflicts, new public
   exposure, incorrect capacity semantics, repeat tests, or unexplained host
   bottlenecks. Fix the identified dependency before continuing.
@@ -1197,7 +1136,7 @@ Record the image digest, the router interface IDs and the results in the collect
 
 - [ ] FRITZ physical-link rates, provider capacity and total actual traffic are separately verified.
 - [ ] MikroTik reports Internet-only client IP traffic or validated WAN-only VLAN
-      totals, with source age/coverage and an accepted FastTrack performance result.
+      totals, with source age/coverage and FastTrack enabled.
 - [ ] Stable sensor contract and units are implemented; unknown is never zero.
 - [ ] Tracker is pinned, singleton, retained, privately reachable and separately scheduled.
 - [ ] Tests run only at accepted slots; no API read or health probe triggers one.
@@ -1212,8 +1151,7 @@ Copyable handoff prompt:
 > Implement `docs/internet-monitoring-workplan.md` in
 > `/Users/anton/projects/home-infra`, following `AGENTS.md`. Work packages A–F are
 > the scope, including B2. Use native FRITZ!Box physical-link/total-traffic telemetry,
-> MikroTik IPFIX with the selected controlled FastTrack change and performance
-> gate, and Kubernetes Speedtest Tracker. Client IP accounting is Internet-only;
+> MikroTik IPFIX with FastTrack enabled, and Kubernetes Speedtest Tracker. Client IP accounting is Internet-only;
 > VLAN fallback must aggregate WAN-only data, not VLAN interface traffic.
 > Implement the bounded GoFlow2-based aggregate API from section 5a;
 > Prometheus/Grafana and a MikroTik container are deferred. Preserve HA `2026.9.4`,

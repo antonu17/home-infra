@@ -119,29 +119,23 @@ verified. File09 keeps `WAN FastTrack` enabled. The ordered activation list is i
 [`docs/internet-monitoring-workplan.md`](../../docs/internet-monitoring-workplan.md),
 section 11.
 
-### Internet accounting cutover (operator-run)
+### Internet accounting (imported 2026-12-04)
 
-Read-only preflight: record `/ip traffic-flow print detail`,
-`/ip traffic-flow target print detail`, `/interface print oid` (the last number of
-each OID is the interface ID of `sfp-sfpplus1` and of the five VLAN interfaces), `/ip firewall filter print
-detail where comment="WAN FastTrack"`, CPU and matched wired throughput with
-FastTrack enabled. Confirm that no other Traffic Flow target owns this exporter.
-Preserve a private router backup.
+Preflight, read-only: `/ip traffic-flow print detail`, `/ip traffic-flow target print
+detail` and `/interface print oid` (the last number of each OID is the interface ID).
+Confirm that no other Traffic Flow target owns this exporter. Before the import, Traffic
+Flow was disabled, with `interfaces=all` and `active-flow-timeout=30m`.
 
-The cutover order is in
-[`docs/internet-monitoring-workplan.md`](../../docs/internet-monitoring-workplan.md),
-section 11, phase B. Rollback, operator-run: enable the rule again and disable only
-the new IPFIX target.
+CAUTION: Do not disable `WAN FastTrack`. Without it, WAN downloads decrease from 266 to
+between 5 and 39 Mbit/s. Traffic Flow counts FastTracked traffic on RouterOS 7.24.5. See
+[workplan](../../docs/internet-monitoring-workplan.md), section 5a.
+
+Rollback:
 
 ```routeros
-/ip firewall filter enable [find where comment="WAN FastTrack"]
 /ip traffic-flow target disable [find where dst-address=10.40.0.21]
+/ip traffic-flow set enabled=no
 ```
-
-An import of file09 enables the rule again. After the performance gate passes,
-change file09 to the accepted disabled state. Disable Traffic Flow globally only if
-preflight proved that it was disabled before and no other consumer uses it. Stop
-client attribution after rollback; accelerated traffic is omitted.
 
 The same order is used on every reapplication; no separate first-run procedure.
 On the actual installed version, syntax-check each file first, e.g.:
