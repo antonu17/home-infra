@@ -14,6 +14,8 @@ Git -> Argo CD gitops root -> home-assistant Application
        -> host network for IPv6/mDNS -> /data -> worker-02 local PV
     -> Wyoming Service:10300 -> Parakeet Deployment
        -> /data model cache -> worker-03 local NVMe PV
+    -> Wyoming Service:10200 -> Piper Deployment
+       -> /data voice cache -> worker-03 local PV
 ```
 
 Argo CD owns the namespace and every resource in this directory. The application
@@ -166,6 +168,65 @@ latency is unacceptable, remove the STT provider from the Assist pipeline. Then 
 `replicas: 0` in `wyoming-parakeet.yaml`, commit, push and sync. A revert of the
 commit does not stop the pod, because the sync does not prune. Keep the retained
 PV/PVC and cache until deletion is separately reviewed.
+
+## Wyoming Piper TTS
+
+The `wyoming-piper` Deployment runs one `rhasspy/wyoming-piper:2.5.4` CPU replica.
+The default voice is `en_US-lessac-medium`. Home Assistant selects the voices
+`de_DE-thorsten-medium` and `ru_RU-irina-medium` for the other assistants. One
+server serves all three languages. Its ClusterIP Service provides TCP/10200 within
+the cluster. Add the Wyoming Protocol integration in Home Assistant with host
+`wyoming-piper.home-assistant.svc.cluster.local` and port `10200`. There is no
+Gateway route, LoadBalancer or external DNS record.
+
+The `/data` voice cache uses static local PV/PVC `wyoming-piper-local-data`: 1 GiB,
+`ReadWriteOnce`, no StorageClass, `Retain`, and Argo `Prune=false,Delete=false`.
+The PV maps to `/var/mnt/wyoming-piper` on `talos-worker-03`. The ownership,
+placement and `Recreate` constraints are the same as for Parakeet. Kubernetes does
+not create the directory. Each voice is about 63 MB. The image downloads the default
+voice before the port opens. Other voices download at their first use and stay in
+`/data`. Use the German and Russian voices one time with Internet access before you
+rely on them offline. The voice cache can be downloaded again after loss.
+
+The requests are `100m` CPU and `256Mi` memory, without limits. The startup probe
+allows ten minutes for the first voice download.
+
+**Live change** (before the first sync). Create the directory
+and set its owner:
+
+```sh
+kubectl -n kube-system debug node/talos-worker-03 -it --profile=sysadmin --image=busybox:1.37 -- sh -c 'mkdir -p /host/var/mnt/wyoming-piper && chown 1000:1000 /host/var/mnt/wyoming-piper && ls -ldn /host/var/mnt/wyoming-piper'
+```
+
+The output must show owner and group `1000 1000`. Delete the debug pod by its exact
+name, as described in the Parakeet section.
+
+**Read-only verification after sync:**
+
+```sh
+kubectl -n home-assistant get deployment,service,pvc | rg 'wyoming-piper|NAME'
+kubectl get pv wyoming-piper-local-data
+kubectl -n home-assistant get pods -l app.kubernetes.io/name=wyoming-piper -o wide
+kubectl -n home-assistant logs deployment/wyoming-piper --tail=100
+```
+
+Require the PVC to be Bound, the pod Ready on `talos-worker-03`, and the default
+voice download to complete without errors. Then select each voice in an Assist
+pipeline and test a spoken reply. To roll back, remove the TTS provider from the
+Assist pipelines. Then set `replicas: 0` in `wyoming-piper.yaml`, commit, push and
+sync. A revert of the commit does not stop the pod, because the sync does not
+prune. Keep the retained PV/PVC and cache until deletion is separately reviewed.
+
+## Assist languages
+
+Create one Assist assistant for each language: English, German and Russian. Each
+assistant uses the built-in Home Assistant conversation agent, the same Wyoming
+STT entry (Parakeet), and the Piper voice of that language. The built-in agent
+matches sentences in one language only.
+
+Assist does not translate names. Add German and Russian aliases to areas and
+entities. Russian aliases need the spoken case form. For the command "включи свет
+на кухне", the area alias is `кухне`.
 
 ## Manual GitOps flow
 

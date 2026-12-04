@@ -13,8 +13,8 @@ synthesis all run on local hosts.
 | Part | State |
 |---|---|
 | Home Assistant | In source, existing workload |
-| Parakeet STT | Manifests in source, not deployed |
-| Piper TTS | Planned, no manifest |
+| Parakeet STT | Deployed. English commands confirmed on 2026-12-04 |
+| Piper TTS | Manifests in source, not deployed |
 | Satellites and the firewall exception | Planned, not in source |
 
 ## Architecture
@@ -26,7 +26,7 @@ flowchart LR
     ha["Home Assistant, worker-02"]
     stt["Parakeet STT, worker-03, TCP 10300"]
     intent["HA conversation agent, intents"]
-    tts["Piper TTS, worker-03, TCP 10200 (planned)"]
+    tts["Piper TTS, worker-03, TCP 10200"]
     sat -->|audio| ha
     cli -->|audio, HTTPS| ha
     ha -->|audio| stt
@@ -50,7 +50,7 @@ client. The Wyoming services never connect to each other.
 | End of speech | Home Assistant VAD; `--vad-endpointing` stays off | Home Assistant | None | None |
 | STT | `rhasspy/wyoming-whisper:3.9.1`, Parakeet TDT 0.6b v3 int8, 25 languages (includes de, en, ru, uk) | worker-03 | Wyoming, TCP 10300 | Model cache on a local PV |
 | Intent | Built-in Home Assistant conversation agent; no LLM and no cloud agent | worker-02 | None | None |
-| TTS | `rhasspy/wyoming-piper:2.5.4`, one voice for each pipeline language; languages not selected | worker-03 (planned) | Wyoming, TCP 10200 | Voice cache on a local PV (planned) |
+| TTS | `rhasspy/wyoming-piper:2.5.4`, voices `en_US-lessac-medium`, `de_DE-thorsten-medium` and `ru_RU-irina-medium` | worker-03 | Wyoming, TCP 10200 | Voice cache on a local PV |
 
 ## Network flows
 
@@ -58,7 +58,7 @@ The states in this table come from `network/mikrotik-rb5009upr/09-firewall-filte
 
 | Source | Destination | Protocol and port | Policy | State |
 |---|---|---|---|---|
-| Home Assistant pod | Wyoming Services | TCP 10300, 10200; ClusterIP | In the cluster, no NetworkPolicy | In source for STT, not deployed; TTS planned |
+| Home Assistant pod | Wyoming Services | TCP 10300, 10200; ClusterIP | In the cluster, no NetworkPolicy | STT deployed; TTS in source, not deployed |
 | Home VLAN100 | `ha.home.antonu.org` (`10.40.0.10`) | TCP 443 | Permitted by `Home to routed cloud web services` | Permitted in source. Browsers need HTTPS for the microphone |
 | Home Assistant | ESPHome satellite in VLAN300 | TCP 6053 | Permitted by `Home Cloud to IoT access` | Permitted in source. API audio is required. Without it, the device sends UDP audio to Home Assistant, and `IoT to Home Cloud deny` blocks it |
 | Satellite in VLAN300 | Home Assistant URL for the spoken reply | TCP 443 | Blocked by `IoT to Home Cloud deny` | Blocked in source. A satellite with a media player gets a URL and downloads the audio |
@@ -73,8 +73,8 @@ URL of Home Assistant to `https://ha.home.antonu.org`. The rule is not in source
 
 ## Storage and placement
 
-Home Assistant and Matter Server use local PVs on worker-02. Parakeet uses a
-local PV on worker-03, and Piper will use one on worker-03. The model caches can
+Home Assistant and Matter Server use local PVs on worker-02. Parakeet and Piper
+each use a local PV on worker-03. The model caches can
 be downloaded again and need no backup. Each pod is pinned to its node, so the
 cache cannot follow a pod to another node. The Home Assistant configuration and
 Matter data need an independent backup; see the
@@ -106,15 +106,16 @@ reconciled by ExternalDNS. Its recovery is not recorded; see the
 | Built-in conversation agent | Works offline and has a predictable result | LLM or cloud agent |
 | STT and TTS on worker-03 | The local NVMe holds the caches; Home Assistant stays on worker-02. Cost: STT, TTS, deCONZ, Crafty and Speedtest Tracker share one node and its memory, and Parakeet has no memory limit | Run them on worker-02 with Home Assistant |
 | Wyoming Services as ClusterIP only | Only Home Assistant needs them | Gateway route or LoadBalancer |
+| One assistant for each language: English, German and Russian | The built-in conversation agent matches sentences in one language | One assistant for all languages |
 | `rhasspy/wyoming-whisper:3.9.1` pinned | Checked for arm64 and amd64 on 2026-12-04 | Version 3.10.0, released 2026-12-03 and not evaluated |
 
 ## Open items
 
-- worker-03 memory is not recorded in the repository. Crafty requests 3 GiB there and Parakeet requests 2 GiB.
-- Pipeline languages are not selected, and so the Piper voices are not selected.
+- worker-03 memory is not recorded in the repository. Crafty requests 3 GiB there, Parakeet 2 GiB and Piper 256 MiB.
+- German and Russian commands are not confirmed.
+- Parakeet detects the language from the audio. If Russian is not reliable, GigaAM is the alternative.
 - Satellite hardware is not selected.
 - The firewall exception for satellite replies is not written.
-- The Piper TTS manifest does not exist.
 - The satellite must validate the HTTPS certificate of `ha.home.antonu.org`. Test this with the selected hardware.
 
 ## References

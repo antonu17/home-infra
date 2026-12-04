@@ -13,7 +13,7 @@ See the runbook for recorded application health and remaining acceptance checks.
 - [PXE](docs/pxe.md), [Image Factory / registry](docs/talos-mirror.md)
 - [Quantum Pi 5 experimental GPIO UART kernel backport](talos/custom-rpi5/README.md)
 - [Quantum custom Talos build history and current SD-dependent boot state](docs/quantum-talos-build-history.md)
-- [Home Assistant Kubernetes deployment, Wyoming STT and deferred migration](kubernetes/apps/home-assistant/README.md)
+- [Home Assistant Kubernetes deployment, Wyoming STT/TTS and deferred migration](kubernetes/apps/home-assistant/README.md)
 - [Offline voice control reference architecture](docs/voice-control.md)
 - [Home Assistant Internet widget and speed-test implementation workplan](docs/internet-monitoring-workplan.md)
 - [Internet Speedtest Tracker workload](kubernetes/apps/speedtest-tracker/README.md) and [MikroTik IPFIX receiver](kubernetes/apps/internet-traffic/README.md)
