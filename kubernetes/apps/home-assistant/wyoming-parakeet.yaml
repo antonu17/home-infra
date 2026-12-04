@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wyoming-parakeet
+  namespace: home-assistant
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: wyoming-parakeet
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: wyoming-parakeet
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: talos-worker-03
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: wyoming-parakeet
+          image: rhasspy/wyoming-whisper:3.9.1
+          imagePullPolicy: IfNotPresent
+          args:
+            - --stt-library
+            - sherpa
+            - --model
+            - sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
+          ports:
+            - name: wyoming
+              containerPort: 10300
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          startupProbe:
+            tcpSocket:
+              port: wyoming
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 120
+          readinessProbe:
+            tcpSocket:
+              port: wyoming
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: wyoming
+            periodSeconds: 30
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 500m
+              memory: 2Gi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: wyoming-parakeet-local-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wyoming-parakeet
+  namespace: home-assistant
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: wyoming-parakeet
+  ports:
+    - name: wyoming
+      protocol: TCP
+      port: 10300
+      targetPort: wyoming

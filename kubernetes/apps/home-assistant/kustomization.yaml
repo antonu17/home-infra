@@ -8,6 +8,7 @@ resources:
   - httproute.yaml
   - matter-service.yaml
   - matter-statefulset.yaml
+  - wyoming-parakeet.yaml
   - vault-store.yaml
   - internet-secret.yaml
 configMapGenerator:

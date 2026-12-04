@@ -7,27 +7,27 @@ and it does not deploy Supervisor add-ons.
 ## Architecture and ownership
 
 ```text
-Git -> Argo CD home-cloud root -> home-assistant Application
+Git -> Argo CD gitops root -> home-assistant Application
     -> HTTPRoute -> gateway/home-cloud (TLS) -> ClusterIP:8123
-    -> StatefulSet (one replica) -> /config -> Synology iSCSI PVC
+    -> StatefulSet (one replica) -> /config -> worker-02 local PV
     -> Home Assistant -> Matter Service:5580 -> Matter Server StatefulSet
-       -> host network for IPv6/mDNS -> /data -> separate Synology iSCSI PVC
+       -> host network for IPv6/mDNS -> /data -> worker-02 local PV
+    -> Wyoming Service:10300 -> Parakeet Deployment
+       -> /data model cache -> worker-03 local NVMe PV
 ```
 
 Argo CD owns the namespace and every resource in this directory. The application
-uses official image `ghcr.io/home-assistant/home-assistant:2026.9.2`, normal Cilium
+uses official image `ghcr.io/home-assistant/home-assistant:2026.9.4`, normal Cilium
 pod networking, and no host devices, additional capabilities, or service account
 token. Requests are `250m` CPU and `512Mi` memory, with no limits so startup,
 database work, and integrations may burst. TCP probes avoid relying on a private
 HTTP health endpoint and allow up to ten minutes for startup.
 
-The `home-assistant-config` claim requests 20 GiB, `ReadWriteOnce`, from existing
-StorageClass `synology-block` and mounts at `/config`. That StorageClass has PV
-reclaim policy `Retain`. Both the Namespace and PVC have Argo sync option
-`Prune=false`: removing either from Git makes the application OutOfSync instead of
-cascading namespace deletion into application data loss. Retirement therefore
-requires a separately reviewed manual namespace/PVC/PV action and an independent
-backup.
+The `home-assistant-local-data` claim mounts at `/config` and binds to a static
+5 GiB `ReadWriteOnce` local PV on `talos-worker-02`. The PV has no StorageClass and
+uses `Retain`. The Namespace has `Prune=false`; local PVs and PVCs have
+`Prune=false,Delete=false`. Removing them from Git does not delete their data.
+Retirement requires a separate data and resource review plus an independent backup.
 
 The ClusterIP Service exposes TCP/8123. The backend HTTPRoute serves exactly
 `ha.home.antonu.org`, attaches to the `https` listener on
@@ -73,8 +73,8 @@ manifests; other apps must still be assessed as separate workloads.
 
 The separate `matter-server` StatefulSet uses the current Matter.js implementation,
 pinned to `ghcr.io/matter-js/matterjs-server:1.4.0`. It exposes only an internal
-ClusterIP Service on TCP/5580, persists `/data` on a protected 2 GiB
-`synology-block` RWO claim, and uses `hostNetwork: true` with
+ClusterIP Service on TCP/5580, persists `/data` on a retained 2 GiB
+`matter-server-local-data` RWO claim on `talos-worker-02`, and uses `hostNetwork: true` with
 `ClusterFirstWithHostNet`. The namespace permits this host-network exception at
 the Pod Security admission layer while retaining Baseline audit and warning
 labels; both containers keep their explicit security contexts. Home Assistant
@@ -99,32 +99,95 @@ the HAOS backup and do not delete/recommission devices until that migration has
 been verified. If the existing fabric data cannot be recovered, devices must be
 shared from another controller or recommissioned onto the new fabric.
 
+## Wyoming Parakeet STT
+
+The `wyoming-parakeet` Deployment runs one `rhasspy/wyoming-whisper:3.9.1` CPU
+replica with the Sherpa backend and
+`sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` model. Its ClusterIP Service provides
+TCP/10300 to Home Assistant within the cluster. Add the Wyoming Protocol
+integration in Home Assistant with host
+`wyoming-parakeet.home-assistant.svc.cluster.local` and port `10300`. There is no
+Gateway route, LoadBalancer or external DNS record. The current namespace has no
+NetworkPolicy restricting other in-cluster callers.
+
+The `/data` model cache uses static local PV/PVC `wyoming-parakeet-local-data`:
+5 GiB, `ReadWriteOnce`, no StorageClass, `Retain`, and Argo
+`Prune=false,Delete=false`. The PV maps to `/var/mnt/wyoming-parakeet` on
+`talos-worker-03`. The Deployment uses `Recreate` and the same hostname selector;
+the data cannot follow a rescheduled pod to another node. Keep
+`talos/patches/worker-03-local-storage.yaml` applied so kubelet can access
+`/var/mnt`. Kubernetes does not create `/var/mnt/wyoming-parakeet`. It must
+exist on worker-03 with owner 1000:1000 before the first start. Confirm that the
+volume has room for the image and model alongside the other NVMe workloads. The
+declared 5 GiB is not a filesystem quota. The model cache can be downloaded again
+after loss; an independent backup is optional for the cache, but does not replace
+backups of Home Assistant and Matter data.
+
+The image exposes both ARM64 and AMD64 variants. CPU and memory requests start at
+`500m` and `2Gi`, without limits; measure first transcription latency and actual
+working set before adjusting them. The 20-minute TCP startup window allows the
+initial model download. TCP readiness proves that the listener is open, not that
+transcription quality or latency meets the voice pipeline's needs. No
+`--vad-endpointing` option is enabled; Home Assistant retains its normal audio
+endpointing behavior.
+
+**Live change** (before the first sync). Create the directory
+and set its owner:
+
+```sh
+kubectl -n kube-system debug node/talos-worker-03 -it --profile=sysadmin --image=busybox:1.37 -- sh -c 'mkdir -p /host/var/mnt/wyoming-parakeet && chown 1000:1000 /host/var/mnt/wyoming-parakeet && ls -ldn /host/var/mnt/wyoming-parakeet'
+```
+
+The output must show owner and group `1000 1000`. The debug pod stays after the
+command ends. Find its name with `kubectl -n kube-system get pods`, then delete
+it by its exact name:
+
+```sh
+kubectl -n kube-system delete pod <node-debugger-pod-name>
+```
+
+See [Offline voice control](../../../docs/voice-control.md) for the pipeline,
+network flows and failure domains of this service.
+
+**Read-only verification after sync:**
+
+```sh
+kubectl -n home-assistant get deployment,service,pvc | rg 'wyoming-parakeet|NAME'
+kubectl get pv wyoming-parakeet-local-data
+kubectl -n home-assistant get pods -l app.kubernetes.io/name=wyoming-parakeet -o wide
+kubectl -n home-assistant logs deployment/wyoming-parakeet --tail=100
+```
+
+Require the PVC to be Bound, the pod Ready on `talos-worker-03`, and the model
+download/load to complete without errors. Then select Wyoming STT in an Assist
+pipeline and test representative utterances. Check worker-03 memory and NVMe free
+space during the first load and under repeated transcription. If startup or
+latency is unacceptable, remove the STT provider from the Assist pipeline. Then set
+`replicas: 0` in `wyoming-parakeet.yaml`, commit, push and sync. A revert of the
+commit does not stop the pod, because the sync does not prune. Keep the retained
+PV/PVC and cache until deletion is separately reviewed.
+
 ## Manual GitOps flow
 
 No application has automated sync, prune, or self-heal. A push alone does not
-deploy these resources. After reviewing, committing, and pushing:
-
-1. Apply the updated bootstrap Kustomization so `home-cloud` AppProject permits
-   the namespace and resource kinds.
-2. Sync root application `home-cloud` to register the child.
-3. Sync `home-cloud-gateway` so its listener permits the new namespace.
-4. Review and sync `home-assistant`.
+deploy these resources. The `home-assistant` child Application is already in the
+`gitops` catalog; the Wyoming resources stay in its existing Kustomize package.
+After reviewing, committing, and pushing, review the Argo diff and sync only
+`home-assistant`:
 
 ```sh
-kubectl apply -k kubernetes/gitops/bootstrap
-argocd app sync home-cloud
-argocd app sync home-cloud-gateway
+argocd app diff home-assistant
 argocd app sync home-assistant
 ```
 
-These are operator commands for after commit/push; they have not been run here.
+These commands change the live cluster. Run them after the commit and push.
 Do not apply this application directory separately because Argo CD is its owner.
 
 ## Verification after reconciliation
 
 ```sh
-argocd app get home-cloud
-argocd app get home-cloud-gateway
+argocd app get gitops
+argocd app get gateway
 argocd app get home-assistant
 argocd app diff home-assistant
 
@@ -194,7 +257,7 @@ Host-network pods also need `ClusterFirstWithHostNet`; understand Cilium host
 firewall/policy behavior rather than assuming ordinary pod policy isolates them.
 
 If discovery tests establish host networking is required, use a single replica on
-an iSCSI-capable worker, with controlled replacement (no simultaneous old/new HA
+the node holding its local PV, with controlled replacement (no simultaneous old/new HA
 instance), and document the extra network exposure. Host networking is not HA and
 does not solve multicast across VLANs. If reliable relaying/IPv6 cannot be proven,
 keep production HAOS running; do not force the migration. Do not add Multus or
@@ -208,10 +271,10 @@ another CNI as a speculative first step.
    not just ping. Capture traffic from a diagnostic tool, not a Talos shell.
 3. Back up HA and app/Matter data securely; restore to an isolated test instance.
    Never run two active production automations/coordinators against the same home.
-4. Restore a Synology PVC backup into a distinct test volume. Existing write/reboot
+4. Restore a local PV backup into a distinct test volume. Existing write/reboot
    persistence tests are not backup recovery or abrupt power-loss validation.
-5. Validate independent backup and restore for the retained `synology-block` PVC.
-   CSI placement is currently worker-01; do not conflate a retained LUN with backup.
+5. Validate independent backup and restore for the retained Home Assistant and
+   Matter local PVs. Node-local retention is not an independent backup.
 6. Inventory external apps, USB/Bluetooth, recorder, WebSocket/proxy behavior, and
    LAN discovery before any later cutover. Preserve the old HAOS instance as a
    stopped rollback copy.

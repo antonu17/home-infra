@@ -1,0 +1,127 @@
+# Offline voice control
+
+Reference architecture for local voice control of Home Assistant. This document
+describes the design and the state of each part in source. It does not record
+live health.
+
+## Scope and status
+
+Offline means that a voice command works without Internet access after the
+images and models are downloaded. Speech recognition, intent handling and speech
+synthesis all run on local hosts.
+
+| Part | State |
+|---|---|
+| Home Assistant | In source, existing workload |
+| Parakeet STT | Manifests in source, not deployed |
+| Piper TTS | Planned, no manifest |
+| Satellites and the firewall exception | Planned, not in source |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    sat["Satellite, VLAN300 (planned)"]
+    cli["Browser or Companion app, VLAN100"]
+    ha["Home Assistant, worker-02"]
+    stt["Parakeet STT, worker-03, TCP 10300"]
+    intent["HA conversation agent, intents"]
+    tts["Piper TTS, worker-03, TCP 10200 (planned)"]
+    sat -->|audio| ha
+    cli -->|audio, HTTPS| ha
+    ha -->|audio| stt
+    stt -->|text| ha
+    ha --> intent
+    intent -->|reply text| ha
+    ha -->|reply text| tts
+    tts -->|reply audio| ha
+    ha -->|reply| sat
+    ha -->|reply| cli
+```
+
+Home Assistant is the hub of the pipeline. It talks to each Wyoming service as a
+client. The Wyoming services never connect to each other.
+
+## Pipeline
+
+| Stage | Component | Location | Protocol and port | Local data |
+|---|---|---|---|---|
+| Wake word | microWakeWord on the satellite; no openWakeWord server | Satellite | None | Model on the device |
+| End of speech | Home Assistant VAD; `--vad-endpointing` stays off | Home Assistant | None | None |
+| STT | `rhasspy/wyoming-whisper:3.9.1`, Parakeet TDT 0.6b v3 int8, 25 languages (includes de, en, ru, uk) | worker-03 | Wyoming, TCP 10300 | Model cache on a local PV |
+| Intent | Built-in Home Assistant conversation agent; no LLM and no cloud agent | worker-02 | None | None |
+| TTS | `rhasspy/wyoming-piper:2.5.4`, one voice for each pipeline language; languages not selected | worker-03 (planned) | Wyoming, TCP 10200 | Voice cache on a local PV (planned) |
+
+## Network flows
+
+The states in this table come from `network/mikrotik-rb5009upr/09-firewall-filter.rsc`. They are not checked on the live router.
+
+| Source | Destination | Protocol and port | Policy | State |
+|---|---|---|---|---|
+| Home Assistant pod | Wyoming Services | TCP 10300, 10200; ClusterIP | In the cluster, no NetworkPolicy | In source for STT, not deployed; TTS planned |
+| Home VLAN100 | `ha.home.antonu.org` (`10.40.0.10`) | TCP 443 | Permitted by `Home to routed cloud web services` | Permitted in source. Browsers need HTTPS for the microphone |
+| Home Assistant | ESPHome satellite in VLAN300 | TCP 6053 | Permitted by `Home Cloud to IoT access` | Permitted in source. API audio is required. Without it, the device sends UDP audio to Home Assistant, and `IoT to Home Cloud deny` blocks it |
+| Satellite in VLAN300 | Home Assistant URL for the spoken reply | TCP 443 | Blocked by `IoT to Home Cloud deny` | Blocked in source. A satellite with a media player gets a URL and downloads the audio |
+| Satellite in VLAN300 | Router `192.168.30.1` | UDP and TCP 53 | Permitted by `IoT DNS UDP` and `IoT DNS TCP` | Permitted in source |
+| Home Assistant | Satellite in VLAN100 | TCP 6053 | No rule permits this flow. `forward default deny` drops it | Blocked in source. Do not place satellites in VLAN100 |
+
+Planned correction: accept only an address list of reserved satellite addresses
+to `10.40.0.10`, TCP 443, before `IoT to Home Cloud deny` in
+`network/mikrotik-rb5009upr/09-firewall-filter.rsc`. This rule also lets these
+satellites reach all other HTTPS routes on the shared Gateway. Set the internal
+URL of Home Assistant to `https://ha.home.antonu.org`. The rule is not in source.
+
+## Storage and placement
+
+Home Assistant and Matter Server use local PVs on worker-02. Parakeet uses a
+local PV on worker-03, and Piper will use one on worker-03. The model caches can
+be downloaded again and need no backup. Each pod is pinned to its node, so the
+cache cannot follow a pod to another node. The Home Assistant configuration and
+Matter data need an independent backup; see the
+[Home Assistant runbook](../kubernetes/apps/home-assistant/README.md) for the
+volumes, the node mount and the directory prerequisite.
+
+## Offline behavior and failure domains
+
+| Failure | Effect on voice control |
+|---|---|
+| Internet loss | Commands continue to work. Image and model downloads fail. Certificate renewal fails, so HTTPS clients fail after the certificate expires |
+| worker-03 loss | No STT and no TTS. deCONZ also stops, so Zigbee devices do not respond. Home Assistant continues to run |
+| worker-02 loss | No Home Assistant and no voice control |
+| RB5009 loss | No client path, no DNS and no VIP route. worker-02 and worker-03 connect to router ports, so Home Assistant also cannot reach STT |
+| NAS loss | No Kubernetes API, no rescheduling and no Vault. The pods on the physical workers are expected to continue; this is not tested. Voice also needs CoreDNS, and its placement is not recorded |
+
+All Kubernetes VMs and their storage share the Synology failure domain; see
+[Talos cluster](talos-cluster.md). The DNS record for `ha.home.antonu.org` is
+reconciled by ExternalDNS. Its recovery is not recorded; see the
+[ExternalDNS runbook](external-dns.md).
+
+## Decisions
+
+| Decision | Reason | Rejected alternative |
+|---|---|---|
+| Parakeet TDT 0.6b v3 int8 through the Sherpa backend | One CPU model covers de, en, ru and uk with no GPU | Whisper through faster-whisper. Upstream measured 0.4-0.7 s for a command on a Raspberry Pi 5, and 3.5 s for the Whisper models that Parakeet replaced |
+| Wake word on the satellite | No audio streams to the cluster until the wake word is detected | openWakeWord server in the cluster |
+| End of speech in Home Assistant VAD | One endpointing configuration for all STT providers | `--vad-endpointing`, which replaces the Home Assistant endpointing |
+| Built-in conversation agent | Works offline and has a predictable result | LLM or cloud agent |
+| STT and TTS on worker-03 | The local NVMe holds the caches; Home Assistant stays on worker-02. Cost: STT, TTS, deCONZ, Crafty and Speedtest Tracker share one node and its memory, and Parakeet has no memory limit | Run them on worker-02 with Home Assistant |
+| Wyoming Services as ClusterIP only | Only Home Assistant needs them | Gateway route or LoadBalancer |
+| `rhasspy/wyoming-whisper:3.9.1` pinned | Checked for arm64 and amd64 on 2026-12-04 | Version 3.10.0, released 2026-12-03 and not evaluated |
+
+## Open items
+
+- worker-03 memory is not recorded in the repository. Crafty requests 3 GiB there and Parakeet requests 2 GiB.
+- Pipeline languages are not selected, and so the Piper voices are not selected.
+- Satellite hardware is not selected.
+- The firewall exception for satellite replies is not written.
+- The Piper TTS manifest does not exist.
+- The satellite must validate the HTTPS certificate of `ha.home.antonu.org`. Test this with the selected hardware.
+
+## References
+
+- [Home Assistant runbook](../kubernetes/apps/home-assistant/README.md)
+- [Addressing](addressing.md)
+- [RouterOS configuration](../network/mikrotik-rb5009upr/README.md)
+- [Wyoming Whisper](https://github.com/OHF-Voice/wyoming-faster-whisper)
+- [Wyoming Piper](https://github.com/rhasspy/wyoming-piper)
+- [Home Assistant Assist](https://www.home-assistant.io/voice_control/)
