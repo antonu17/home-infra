@@ -14,8 +14,10 @@ Git -> Argo CD gitops root -> home-assistant Application
        -> host network for IPv6/mDNS -> /data -> worker-02 local PV
     -> Wyoming Service:10300 -> Parakeet Deployment
        -> /data model cache -> worker-03 local NVMe PV
+    -> Wyoming Service:10300 -> GigaAM Deployment
+       -> /data model cache -> worker-03 local NVMe PV
     -> Wyoming Service:10200 -> Piper Deployment
-       -> /data voice cache -> worker-03 local PV
+       -> /data voice cache -> worker-03 local NVMe PV
 ```
 
 Argo CD owns the namespace and every resource in this directory. The application
@@ -169,6 +171,63 @@ latency is unacceptable, remove the STT provider from the Assist pipeline. Then 
 commit does not stop the pod, because the sync does not prune. Keep the retained
 PV/PVC and cache until deletion is separately reviewed.
 
+## Wyoming GigaAM STT (Russian)
+
+The `wyoming-gigaam` Deployment runs one `rhasspy/wyoming-whisper:3.10.0` CPU
+replica with the `onnx-asr` backend and the `gigaam-v3-e2e-rnnt` model. The
+arguments `--onnx-quantization int8` and `--language ru` select the int8 model
+(about 230 MB, MIT license) and the Russian language. The model writes numbers as
+digits. GigaAM uses version 3.10.0, because `--onnx-quantization` exists from that
+version. Parakeet stays on version 3.9.1. Version 3.10.0 is not evaluated for
+Parakeet. The GigaAM ClusterIP Service provides TCP/10300 within the cluster. Add
+the Wyoming Protocol integration in Home Assistant with host
+`wyoming-gigaam.home-assistant.svc.cluster.local` and port `10300`.
+
+Both Wyoming STT servers report the program name "faster-whisper". Rename the
+existing speech-to-text entity to "Parakeet" and the new one to "GigaAM". The
+Assist pipeline shows the entity name, not the name of the integration entry.
+
+The `/data` model cache uses static local PV/PVC `wyoming-gigaam-local-data`:
+2 GiB, `ReadWriteOnce`, no StorageClass, `Retain`, and Argo
+`Prune=false,Delete=false`. The PV maps to `/var/mnt/wyoming-gigaam` on
+`talos-worker-03`. The placement, `Recreate` and directory constraints are the
+same as for [Parakeet](#wyoming-parakeet-stt). Kubernetes does not create the
+directory. The model cache can be downloaded again after loss.
+
+The requests are `250m` CPU and `512Mi` memory, without limits. The environment
+variable `HF_HUB_DISABLE_XET=1` is set because the default Xet download from
+Hugging Face can stall. The startup probe allows the same 20 minutes as Parakeet
+for the first download. TCP readiness proves only that the listener is open. A
+local test on 2026-12-04 used synthetic speech and did not use worker-03. Quality
+and latency on worker-03 with a real voice are not confirmed.
+
+**Live change** (before the first sync). Create the directory
+and set its owner:
+
+```sh
+kubectl -n kube-system debug node/talos-worker-03 -it --profile=sysadmin --image=busybox:1.37 -- sh -c 'mkdir -p /host/var/mnt/wyoming-gigaam && chown 1000:1000 /host/var/mnt/wyoming-gigaam && ls -ldn /host/var/mnt/wyoming-gigaam'
+```
+
+The output must show owner and group `1000 1000`. Delete the debug pod by its exact
+name, as described in the Parakeet section.
+
+**Read-only verification after sync:**
+
+```sh
+kubectl -n home-assistant get deployment,service,pvc | rg 'wyoming-gigaam|NAME'
+kubectl get pv wyoming-gigaam-local-data
+kubectl -n home-assistant get pods -l app.kubernetes.io/name=wyoming-gigaam -o wide
+kubectl -n home-assistant logs deployment/wyoming-gigaam --tail=100
+```
+
+Require the PVC to be Bound, the pod Ready on `talos-worker-03`, and the model
+download and load to complete without errors. Then select GigaAM in the Russian
+assistant and test representative Russian commands. Check worker-03 memory during
+the first load. To roll back, select Parakeet as the STT provider in the Russian
+assistant. Then set `replicas: 0` in `wyoming-gigaam.yaml`, commit, push and sync.
+A revert of the commit does not stop the pod, because the sync does not prune.
+Keep the retained PV/PVC and cache until deletion is separately reviewed.
+
 ## Wyoming Piper TTS
 
 The `wyoming-piper` Deployment runs one `rhasspy/wyoming-piper:2.5.4` CPU replica.
@@ -220,9 +279,10 @@ prune. Keep the retained PV/PVC and cache until deletion is separately reviewed.
 ## Assist languages
 
 Create one Assist assistant for each language: English, German and Russian. Each
-assistant uses the built-in Home Assistant conversation agent, the same Wyoming
-STT entry (Parakeet), and the Piper voice of that language. The built-in agent
-matches sentences in one language only.
+assistant uses the built-in Home Assistant conversation agent and the Piper voice
+of that language. The Russian assistant uses the Wyoming STT entity "GigaAM". The
+English and German assistants use the Wyoming STT entity "Parakeet". The built-in
+agent matches sentences in one language only.
 
 Assist does not translate names. Add German and Russian aliases to areas and
 entities. Russian aliases need the spoken case form. For the command "включи свет

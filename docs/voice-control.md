@@ -14,6 +14,7 @@ synthesis all run on local hosts.
 |---|---|
 | Home Assistant | In source, existing workload |
 | Parakeet STT | Deployed. English commands confirmed on 2026-12-04 |
+| GigaAM STT (Russian) | Manifests in source, not deployed |
 | Piper TTS | Manifests in source, not deployed |
 | Satellites and the firewall exception | Planned, not in source |
 
@@ -25,12 +26,15 @@ flowchart LR
     cli["Browser or Companion app, VLAN100"]
     ha["Home Assistant, worker-02"]
     stt["Parakeet STT, worker-03, TCP 10300"]
+    sttru["GigaAM STT, Russian, worker-03, TCP 10300"]
     intent["HA conversation agent, intents"]
     tts["Piper TTS, worker-03, TCP 10200"]
     sat -->|audio| ha
     cli -->|audio, HTTPS| ha
     ha -->|audio| stt
     stt -->|text| ha
+    ha -->|Russian audio| sttru
+    sttru -->|text| ha
     ha --> intent
     intent -->|reply text| ha
     ha -->|reply text| tts
@@ -48,7 +52,8 @@ client. The Wyoming services never connect to each other.
 |---|---|---|---|---|
 | Wake word | microWakeWord on the satellite; no openWakeWord server | Satellite | None | Model on the device |
 | End of speech | Home Assistant VAD; `--vad-endpointing` stays off | Home Assistant | None | None |
-| STT | `rhasspy/wyoming-whisper:3.9.1`, Parakeet TDT 0.6b v3 int8, 25 languages (includes de, en, ru, uk) | worker-03 | Wyoming, TCP 10300 | Model cache on a local PV |
+| STT, English and German | `rhasspy/wyoming-whisper:3.9.1`, Parakeet TDT 0.6b v3 int8, 25 languages (includes de, en, ru, uk) | worker-03 | Wyoming, TCP 10300 | Model cache on a local PV |
+| STT, Russian | `rhasspy/wyoming-whisper:3.10.0`, GigaAM v3 e2e RNN-T (`gigaam-v3-e2e-rnnt`) int8 through `onnx-asr` | worker-03 | Wyoming, TCP 10300 | Model cache on a local PV |
 | Intent | Built-in Home Assistant conversation agent; no LLM and no cloud agent | worker-02 | None | None |
 | TTS | `rhasspy/wyoming-piper:2.5.4`, voices `en_US-lessac-medium`, `de_DE-thorsten-medium` and `ru_RU-irina-medium` | worker-03 | Wyoming, TCP 10200 | Voice cache on a local PV |
 
@@ -58,7 +63,7 @@ The states in this table come from `network/mikrotik-rb5009upr/09-firewall-filte
 
 | Source | Destination | Protocol and port | Policy | State |
 |---|---|---|---|---|
-| Home Assistant pod | Wyoming Services | TCP 10300, 10200; ClusterIP | In the cluster, no NetworkPolicy | STT deployed; TTS in source, not deployed |
+| Home Assistant pod | Wyoming Services | TCP 10300, 10200; ClusterIP | In the cluster, no NetworkPolicy | Parakeet deployed; GigaAM and TTS in source, not deployed |
 | Home VLAN100 | `ha.home.antonu.org` (`10.40.0.10`) | TCP 443 | Permitted by `Home to routed cloud web services` | Permitted in source. Browsers need HTTPS for the microphone |
 | Home Assistant | ESPHome satellite in VLAN300 | TCP 6053 | Permitted by `Home Cloud to IoT access` | Permitted in source. API audio is required. Without it, the device sends UDP audio to Home Assistant, and `IoT to Home Cloud deny` blocks it |
 | Satellite in VLAN300 | Home Assistant URL for the spoken reply | TCP 443 | Blocked by `IoT to Home Cloud deny` | Blocked in source. A satellite with a media player gets a URL and downloads the audio |
@@ -73,8 +78,8 @@ URL of Home Assistant to `https://ha.home.antonu.org`. The rule is not in source
 
 ## Storage and placement
 
-Home Assistant and Matter Server use local PVs on worker-02. Parakeet and Piper
-each use a local PV on worker-03. The model caches can
+Home Assistant and Matter Server use local PVs on worker-02. Parakeet, GigaAM and
+Piper each use a local PV on worker-03. The model caches can
 be downloaded again and need no backup. Each pod is pinned to its node, so the
 cache cannot follow a pod to another node. The Home Assistant configuration and
 Matter data need an independent backup; see the
@@ -100,20 +105,21 @@ reconciled by ExternalDNS. Its recovery is not recorded; see the
 
 | Decision | Reason | Rejected alternative |
 |---|---|---|
-| Parakeet TDT 0.6b v3 int8 through the Sherpa backend | One CPU model covers de, en, ru and uk with no GPU | Whisper through faster-whisper. Upstream measured 0.4-0.7 s for a command on a Raspberry Pi 5, and 3.5 s for the Whisper models that Parakeet replaced |
+| Parakeet TDT 0.6b v3 int8 through the Sherpa backend | One CPU model covers English and German with no GPU. Russian uses GigaAM | Whisper through faster-whisper. Upstream measured 0.4-0.7 s for a command on a Raspberry Pi 5, and 3.5 s for the Whisper models that Parakeet replaced |
 | Wake word on the satellite | No audio streams to the cluster until the wake word is detected | openWakeWord server in the cluster |
 | End of speech in Home Assistant VAD | One endpointing configuration for all STT providers | `--vad-endpointing`, which replaces the Home Assistant endpointing |
 | Built-in conversation agent | Works offline and has a predictable result | LLM or cloud agent |
-| STT and TTS on worker-03 | The local NVMe holds the caches; Home Assistant stays on worker-02. Cost: STT, TTS, deCONZ, Crafty and Speedtest Tracker share one node and its memory, and Parakeet has no memory limit | Run them on worker-02 with Home Assistant |
+| GigaAM for Russian | Parakeet was not reliable for Russian in use on 2026-12-04. A local test on 2026-12-04 (synthetic speech, 30 recordings of 10 commands, Mac) gave correct transcripts that the Home Assistant Russian matcher accepted. The test did not use worker-03 or a real voice | Parakeet for all languages |
+| STT and TTS on worker-03 | The local NVMe holds the caches; Home Assistant stays on worker-02. Cost: both STT servers, TTS, deCONZ, Crafty and Speedtest Tracker share one node and its memory, and the STT servers have no memory limit | Run them on worker-02 with Home Assistant |
 | Wyoming Services as ClusterIP only | Only Home Assistant needs them | Gateway route or LoadBalancer |
 | One assistant for each language: English, German and Russian | The built-in conversation agent matches sentences in one language | One assistant for all languages |
-| `rhasspy/wyoming-whisper:3.9.1` pinned | Checked for arm64 and amd64 on 2026-12-04 | Version 3.10.0, released 2026-12-03 and not evaluated |
+| `rhasspy/wyoming-whisper:3.9.1` pinned for Parakeet; `3.10.0` pinned for GigaAM | Version 3.9.1 was checked for arm64 and amd64 on 2026-12-04. Only version 3.10.0 has `--onnx-quantization`, which GigaAM needs | Version 3.10.0 for Parakeet, not evaluated |
 
 ## Open items
 
-- worker-03 memory is not recorded in the repository. Crafty requests 3 GiB there, Parakeet 2 GiB and Piper 256 MiB.
-- German and Russian commands are not confirmed.
-- Parakeet detects the language from the audio. If Russian is not reliable, GigaAM is the alternative.
+- worker-03 memory is not recorded in the repository. Crafty requests 3 GiB there, Parakeet 2 GiB, GigaAM 512 MiB and Piper 256 MiB.
+- German commands are not confirmed.
+- Russian with GigaAM is not confirmed.
 - Satellite hardware is not selected.
 - The firewall exception for satellite replies is not written.
 - The satellite must validate the HTTPS certificate of `ha.home.antonu.org`. Test this with the selected hardware.

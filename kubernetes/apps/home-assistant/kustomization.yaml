@@ -9,6 +9,7 @@ resources:
   - matter-service.yaml
   - matter-statefulset.yaml
   - wyoming-parakeet.yaml
+  - wyoming-gigaam.yaml
   - wyoming-piper.yaml
   - vault-store.yaml
   - internet-secret.yaml
