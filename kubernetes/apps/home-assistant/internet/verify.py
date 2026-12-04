@@ -56,7 +56,7 @@ def check():
     assert udp["spec"]["ports"] == [{"name": "ipfix", "port": 2055, "targetPort": "ipfix", "protocol": "UDP"}]
     assert udp["spec"]["loadBalancerSourceRanges"] == ["192.168.40.1/32"]
     assert one(collector, "Service", "internet-traffic")["spec"]["type"] == "ClusterIP"
-    assert re.fullmatch(r"registry\.home\.antonu\.org/apps/internet-traffic:v0\.1\.0(@sha256:[0-9a-f]{64})?", c["template"]["spec"]["containers"][0]["image"])
+    assert re.fullmatch(r"registry\.home\.antonu\.org/apps/internet-traffic:v0\.1\.\d+(@sha256:[0-9a-f]{64})?", c["template"]["spec"]["containers"][0]["image"])
     for resources, name in ((tracker, "speedtest-tracker"), (collector, "internet-traffic")):
         namespace = one(resources, "Namespace", name)
         assert namespace["metadata"]["annotations"]["argocd.argoproj.io/sync-options"] == "Prune=false,Delete=false"

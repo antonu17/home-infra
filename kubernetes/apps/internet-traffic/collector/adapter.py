@@ -170,9 +170,8 @@ class Aggregator:
             elif egress == self.wan and ingress != self.wan:
                 direction, lan_if = "upload", ingress
                 candidates = (flow.get("src_addr"), flow.get("post_nat_src_addr"))
-            elif ingress == self.wan or egress == self.wan:
-                raise ValueError("ambiguous WAN direction")
             else:
+                # Local routed traffic, or IPv6 link traffic that stays on the WAN interface.
                 direction = None
             vlan = next((name for name, index in self.vlans.items() if index == lan_if and isinstance(index, int)), None) if direction else None
             # A repeated decoder row must not inflate the aggregate.
@@ -184,7 +183,7 @@ class Aggregator:
         with self.lock:
             self.last_export = now
             if direction is None:
-                return  # local routed traffic is outside the measurement
+                return  # this traffic is outside the measurement
             client = None
             if vlan:
                 for candidate in candidates:

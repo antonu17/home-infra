@@ -333,7 +333,7 @@ class AdapterTest(unittest.TestCase):
         a.ingest(flow(100, 2, "192.168.100.60", "8.8.8.8", post_nat_src_addr="192.168.100.61"), NOW)
         self.assertEqual([r["ip"] for r in a.snapshot(QUERY)["top_upload_clients"]], ["192.168.100.60"])
 
-    def test_flow_limits_and_ambiguous_direction(self):
+    def test_flow_limits_and_wan_link_traffic(self):
         def result(now, **extra):
             a = agg()
             a.ingest(flow(100, 2, "192.168.100.60", "8.8.8.8", **extra), now)
@@ -348,8 +348,9 @@ class AdapterTest(unittest.TestCase):
         self.assertEqual(result(NOW, flow_start_ms=(NOW - RETENTION - 1) * 1000).errors, 1)
         self.assertEqual(result(NOW, flow_start_ms=(NOW + 5) * 1000).errors, 1)
         a = agg()
-        a.ingest(flow(2, 2, "8.8.8.8", "8.8.4.4"), NOW)
-        self.assertEqual(a.errors, 1)
+        # IPv6 link traffic enters and leaves the WAN interface. It is not a fault.
+        a.ingest(flow(2, 2, "fe80::1", "ff02::1", proto="IPv6-ICMP"), NOW)
+        self.assertEqual(a.errors, 0)
         self.assertEqual(len(a.rows), 0)
 
     def test_uptime_wrap_with_end_20_s_before_now(self):

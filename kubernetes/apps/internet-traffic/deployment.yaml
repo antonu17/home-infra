@@ -19,7 +19,7 @@ spec:
       containers:
         - name: internet-traffic
           # Build, publish and pin a digest from collector/ before first sync.
-          image: registry.home.antonu.org/apps/internet-traffic:v0.1.0@sha256:b14fd458b55568f3982f8c47dd365122549445007aa06a5739f7afc1df580418
+          image: registry.home.antonu.org/apps/internet-traffic:v0.1.1@sha256:b1bbf06ef9cc60a571e70861ea32781305850cb3352f278704e7bb6793c7caa0
           imagePullPolicy: IfNotPresent
           env:
             - name: API_TOKEN
