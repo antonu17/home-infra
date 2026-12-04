@@ -797,6 +797,11 @@ can remain visible only with its age and stale/failure indicator.
 Native Sections view, path `overview`, maximum two columns on desktop and one on
 phones. Do not require newer card features than HA `2026.9.4` supports.
 
+The dashboard has a compact layout since 2026-12-04. `dashboard.yaml` is the
+source for the current cards. One chart shows download and upload together.
+Stacked charts replace the table for each VLAN, and one table shows the top
+clients. The list below is the initial specification.
+
 1. **Connection:** WAN session status, separate FRITZ physical-link and provider
    capacity rates, capacity source, tariff if known, benchmark node and known
    Ethernet-path constraint.

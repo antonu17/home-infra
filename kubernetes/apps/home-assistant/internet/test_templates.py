@@ -240,16 +240,6 @@ def wait_text(name, template, present, limit=POLL_LIMIT):
     FAILURES.append(name)
 
 
-def table(rendered, heading):
-    """Return the table lines after a heading. Fail if the lines are not consecutive."""
-    lines = rendered.splitlines()
-    start = next(i for i, line in enumerate(lines) if line.strip() == heading)
-    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("**")), len(lines))
-    indexes = [i for i in range(start, end) if lines[i].startswith("|")]
-    consecutive = indexes == list(range(indexes[0], indexes[0] + len(indexes))) if indexes else False
-    return [lines[i] for i in indexes], consecutive
-
-
 # Expected values
 
 VLANS = ["1", "100", "200", "300", "400"]
@@ -300,11 +290,9 @@ def load_cards():
         "h=yaml.safe_load(open('/config/repo-internet/home-card.yaml'));"
         "cards=[c for s in d['views'][0]['sections'] for c in s['cards']];"
         "md=[c['content'] for c in cards if c['type']=='markdown'];"
-        "print(json.dumps({'dash':[m for m in md if 'Download ranking' in m][0],"
-        "'diag':[m for m in md if 'Capacity source' in m][0],"
+        "print(json.dumps({'dash':[m for m in md if 'top_clients' in m][0],"
         "'home':[c['content'] for c in h['cards'] if c['type']=='markdown'][0],"
-        "'home_first':h['cards'][2]['entities'][0]['entity'],"
-        "'schedule':'Europe/Berlin' in [m for m in md if 'Capacity source' in m][0]}))"
+        "'home_first':h['cards'][2]['entities'][0]['entity']}))"
     )
     out = docker("exec", HA, "python3", "-c", script)
     return json.loads(out.stdout)
@@ -342,7 +330,6 @@ def main():
         print("Home Assistant is up")
         cards = load_cards()
         assert cards["home_first"] == "binary_sensor.internet_wan_connected", cards["home_first"]
-        assert cards["schedule"], "schedule text with Europe/Berlin not found"
 
         stamp = result()["data"]["data"]["timestamp"]
         good = base_expect(stamp)
@@ -374,19 +361,15 @@ def main():
 
         # Dashboard and home card, coverage ok
         rendered = render(cards["dash"])
-        down, down_ok = table(rendered, "**Download ranking**")
-        up, up_ok = table(rendered, "**Upload ranking**")
-        if not (down_ok and up_ok and len(down) == 5 and len(up) == 5):
+        lines = rendered.strip().splitlines()
+        rows = [index for index, line in enumerate(lines) if line.startswith("|")]
+        if len(rows) != 5 or rows != list(range(rows[0], rows[0] + 5)):
             print("FAIL table rows are not consecutive\n" + rendered)
             FAILURES.append("tables")
         else:
             print("PASS dashboard tables are consecutive")
         expect_text("dashboard ok", rendered, present=[
-            "60 s average, 60 s delay", "| 192.168.100.60 | 100 | 30.1 | 1.4 |", "Other clients: download 0.7, upload 0.2 Mbit/s",
-            "Unattributed: download 0.5, upload 0.1 Mbit/s"])
-        if up[2].split("|")[1].strip() != "192.168.100.60" or up[3].split("|")[1].strip() != "192.168.40.5":
-            print("FAIL upload ranking order")
-            FAILURES.append("upload order")
+            "| 192.168.100.60 | Home | 30.1 | 1.4 |", "| 192.168.40.5 | Home Cloud | 3.0 | 1.0 |", "average of one minute"])
         expect_text("home card ok", render(cards["home"]), present=["Top Internet client: 192.168.100.60 · download 30.1, upload 1.4 Mbit/s"],
                     absent=NO_TEST_LINE)
 
@@ -525,8 +508,7 @@ def main():
                                         "sensor.internet_vlan_100_download": 30.1, "sensor.internet_vlan_200_download": 0.0})
         rendered = render(cards["dash"])
         expect_text("dashboard vlan_only", rendered, present=[
-            "Internet traffic by VLAN. Client identity is not available.", "Other clients: download 0.7, upload 0.2 Mbit/s",
-            "Unattributed: download 0.5, upload 0.1 Mbit/s"], absent=["| 192.", "Download ranking"])
+            "Client identity is not available."], absent=["| 192.", "| Client"])
         expect_text("home card vlan_only", render(cards["home"]), present=["Top Internet VLAN: Home · download 30.1 Mbit/s"])
         for coverage in ("warming_up", "no_export", "incomplete", "unverified"):
             mock.ok(traffic_body=traffic(coverage, unmapped=[777] if coverage == "incomplete" else ()))
@@ -534,12 +516,11 @@ def main():
             expect["sensor.internet_mikrotik_telemetry_status"] = coverage
             scenario(f"coverage {coverage}", expect)
             expect_text(f"dashboard {coverage}", render(cards["dash"]), present=[f"Client accounting {coverage}."],
-                        absent=["Other clients", "| 192."])
+                        absent=["| Client", "| 192."])
             if coverage == "incomplete":
-                expect_text("diagnostics incomplete", render(cards["diag"]), present=[
-                    "Maximum export lag: 20 s.", "Unmapped interfaces: 777.", "talos-worker-03",
-                    "00:17, 06:17, 12:17 and 18:17 Europe/Berlin", "tests each 60 s, clients each 10 s"])
-        expect_text("diagnostics not incomplete", render(cards["diag"]), absent=["Maximum export lag"])
+                expect_text("dashboard incomplete details", render(cards["dash"]), present=[
+                    "Maximum export lag: 20 s.", "Unmapped interfaces: 777."])
+        expect_text("dashboard not incomplete", render(cards["dash"]), absent=["Maximum export lag"])
 
         # Missing keys in the collector answer
         body = traffic()
@@ -555,7 +536,7 @@ def main():
         scenario("top_clients absent", {"sensor.internet_mikrotik_clients": "0",
                                         "sensor.internet_mikrotik_telemetry_status": "ok"})
         expect_text("dashboard no clients", render(cards["dash"]), present=["No client flow in the current window"],
-                    absent=["Download ranking", "| Client IP"])
+                    absent=["| Client"])
         expect_text("home card no clients", render(cards["home"]), present=["no client flow in the current window"])
         mock.ok()
         scenario("final recovery", {"sensor.internet_mikrotik_telemetry_status": "ok"})

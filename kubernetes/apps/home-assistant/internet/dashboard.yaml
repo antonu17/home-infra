@@ -8,159 +8,139 @@ views:
       - type: grid
         cards:
           - type: heading
-            heading: Connection
+            heading: Traffic
             icon: mdi:wan
-          - type: entities
-            show_header_toggle: false
-            entities:
-              - {entity: binary_sensor.internet_wan_connected, name: WAN link}
-              - {entity: sensor.internet_physical_link_download, name: Physical downlink}
-              - {entity: sensor.internet_physical_link_upload, name: Physical uplink}
-              - {entity: sensor.internet_capacity_download, name: Provider downlink}
-              - {entity: sensor.internet_capacity_upload, name: Provider uplink}
-              - {entity: sensor.internet_telemetry_status, name: Telemetry status}
-          - type: markdown
-            content: >-
-              Physical link is the cable connection reported by FRITZ!Box.
-              Provider capacity is the connection profile. Current traffic is
-              a passive rate; a scheduled test measures end-to-end throughput
-              from the selected Kubernetes node.
-      - type: grid
-        cards:
-          - type: heading
-            heading: Traffic now
-            icon: mdi:chart-line
+            badges:
+              - type: entity
+                entity: binary_sensor.internet_wan_connected
+                icon: mdi:alert
+                color: red
+                show_state: true
+                visibility:
+                  - {condition: state, entity: binary_sensor.internet_wan_connected, state_not: "on"}
+              - {type: entity, entity: sensor.internet_physical_link_download, icon: mdi:download-network, show_state: true}
+              - {type: entity, entity: sensor.internet_physical_link_upload, icon: mdi:upload-network, show_state: true}
           - type: tile
             entity: sensor.internet_download_now
             name: Download now
+            icon: mdi:download
+            color: "#338ced"
           - type: tile
             entity: sensor.internet_upload_now
             name: Upload now
-          - type: entities
+            icon: mdi:upload
+            color: "#e76624"
+          # The 5 minute means are easier to read than the momentary FRITZ!Box values.
+          - type: statistics-graph
+            days_to_show: 1
+            period: 5minute
+            stat_types: [mean]
+            chart_type: line
+            min_y_axis: 0
+            grid_options: {columns: 12, rows: 4}
             entities:
-              - {entity: sensor.internet_download_utilization, name: Download utilization}
-              - {entity: sensor.internet_upload_utilization, name: Upload utilization}
-          - type: history-graph
-            title: Download · last hour
-            hours_to_show: 1
-            entities: [sensor.internet_download_now]
-          - type: history-graph
-            title: Upload · last hour
-            hours_to_show: 1
-            entities: [sensor.internet_upload_now]
-          - type: history-graph
-            title: Traffic · 24 hours
-            hours_to_show: 24
-            entities: [sensor.internet_download_now, sensor.internet_upload_now]
+              - {entity: sensor.internet_download_now, name: Download, color: "#338ced"}
+              - {entity: sensor.internet_upload_now, name: Upload, color: "#e76624"}
       - type: grid
         cards:
           - type: heading
-            heading: Internet consumers
+            heading: Speed test, 7 days
+            icon: mdi:speedometer
+            badges:
+              - type: entity
+                entity: binary_sensor.internet_test_stale
+                icon: mdi:alert
+                color: orange
+                show_state: false
+                visibility:
+                  - {condition: state, entity: binary_sensor.internet_test_stale, state: "on"}
+              - {type: entity, entity: sensor.internet_test_ping, icon: mdi:timer-outline, show_state: true}
+              - {type: entity, entity: sensor.internet_test_last_success, show_state: true, show_icon: false}
+          - type: tile
+            entity: sensor.internet_test_download
+            name: Download
+            icon: mdi:download
+            color: "#338ced"
+          - type: tile
+            entity: sensor.internet_test_upload
+            name: Upload
+            icon: mdi:upload
+            color: "#e76624"
+          - type: statistics-graph
+            days_to_show: 7
+            period: hour
+            stat_types: [mean]
+            chart_type: line
+            min_y_axis: 0
+            grid_options: {columns: 12, rows: 4}
+            entities:
+              - {entity: sensor.internet_test_download, name: Download, color: "#338ced"}
+              - {entity: sensor.internet_test_upload, name: Upload, color: "#e76624"}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Download by network, 24 hours
+            icon: mdi:download-network
+          # The charts omit the Management VLAN. It has almost no Internet traffic.
+          - type: statistics-graph
+            days_to_show: 1
+            period: 5minute
+            stat_types: [mean]
+            chart_type: bar-stack
+            min_y_axis: 0
+            grid_options: {columns: 12, rows: 4}
+            entities:
+              - {entity: sensor.internet_vlan_100_download, name: Home, color: "#338ced"}
+              - {entity: sensor.internet_vlan_400_download, name: Home Cloud, color: "#e76624"}
+              - {entity: sensor.internet_vlan_300_download, name: IoT, color: "#00a888"}
+              - {entity: sensor.internet_vlan_200_download, name: Guest, color: "#d28e05"}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Upload by network, 24 hours
+            icon: mdi:upload-network
+          - type: statistics-graph
+            days_to_show: 1
+            period: 5minute
+            stat_types: [mean]
+            chart_type: bar-stack
+            min_y_axis: 0
+            grid_options: {columns: 12, rows: 4}
+            entities:
+              - {entity: sensor.internet_vlan_100_upload, name: Home, color: "#338ced"}
+              - {entity: sensor.internet_vlan_400_upload, name: Home Cloud, color: "#e76624"}
+              - {entity: sensor.internet_vlan_300_upload, name: IoT, color: "#00a888"}
+              - {entity: sensor.internet_vlan_200_upload, name: Guest, color: "#d28e05"}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Top clients
             icon: mdi:devices
           - type: markdown
             content: |
-              {% set e = 'sensor.internet_mikrotik_telemetry_status' %}
               {% set c = 'sensor.internet_mikrotik_clients' %}
-              {% set s = states(e) %}
-              {% set rows = state_attr(c, 'top_clients') or [] %}
-              {% if s == 'ok' and not rows %}
+              {% set s = states('sensor.internet_mikrotik_telemetry_status') %}
+              {% set names = {'1': 'Management', '100': 'Home', '200': 'Guest', '300': 'IoT', '400': 'Home Cloud'} %}
+              {% set ns = namespace(rows=[], seen=[]) %}
+              {% for row in (state_attr(c, 'top_clients') or []) + (state_attr(c, 'top_upload_clients') or []) if row.ip not in ns.seen %}
+              {% set ns.seen = ns.seen + [row.ip] %}
+              {% set ns.rows = ns.rows + [dict(row, total=row.download + row.upload)] %}
+              {% endfor %}
+              {% if s == 'ok' and not ns.rows %}
               No client flow in the current window.
               {% elif s == 'ok' %}
-              Recent Internet traffic. 60 s average, 60 s delay. Source age: {{ state_attr(c, 'source_age_seconds') }} s.
-
-              **Download ranking**
-
-              | Client IP | VLAN | Download Mbit/s | Upload Mbit/s |
-              |:--|--:|--:|--:|
-              {%- for row in rows %}
-              | {{ row.ip }} | {{ row.vlan }} | {{ row.download }} | {{ row.upload }} |
+              | Client | Network | Down | Up |
+              |:--|:--|--:|--:|
+              {%- for row in (ns.rows | sort(attribute='total', reverse=true))[:5] %}
+              | {{ '...' ~ row.ip.split(':')[-2:] | join(':') if ':' in row.ip else row.ip }} | {{ names.get(row.vlan, row.vlan) }} | {{ row.download | round(1) }} | {{ row.upload | round(1) }} |
               {%- endfor %}
 
-              **Upload ranking**
-
-              | Client IP | VLAN | Upload Mbit/s | Download Mbit/s |
-              |:--|--:|--:|--:|
-              {%- for row in state_attr(c, 'top_upload_clients') or [] %}
-              | {{ row.ip }} | {{ row.vlan }} | {{ row.upload }} | {{ row.download }} |
-              {%- endfor %}
+              Mbit/s, average of one minute.
               {% elif s == 'vlan_only' %}
-              Internet traffic by VLAN. Client identity is not available.
+              Client identity is not available.
               {% else %}
-              Client accounting {{ s }}. No zero traffic is inferred from missing flow coverage.
+              Client accounting {{ s }}.
+              {% if s == 'incomplete' %}
+              Maximum export lag: {{ state_attr(c, 'max_export_lag_seconds') }} s. Unmapped interfaces: {{ (state_attr(c, 'unmapped_interfaces') or []) | join(', ') or 'none' }}.
               {% endif %}
-              {% if s in ['ok', 'vlan_only'] %}
-              {% set o = state_attr(c, 'other_clients') or {} %}
-              {% set u = state_attr(c, 'unattributed') or {} %}
-
-              Other clients: download {{ o.get('download', 'n/a') }}, upload {{ o.get('upload', 'n/a') }} Mbit/s.
-              Unattributed: download {{ u.get('download', 'n/a') }}, upload {{ u.get('upload', 'n/a') }} Mbit/s.
-              {% endif %}
-          - type: entities
-            title: Internet traffic by VLAN
-            entities:
-              - {entity: sensor.internet_vlan_1_download, name: Management download}
-              - {entity: sensor.internet_vlan_1_upload, name: Management upload}
-              - {entity: sensor.internet_vlan_100_download, name: Home download}
-              - {entity: sensor.internet_vlan_100_upload, name: Home upload}
-              - {entity: sensor.internet_vlan_200_download, name: Guest download}
-              - {entity: sensor.internet_vlan_200_upload, name: Guest upload}
-              - {entity: sensor.internet_vlan_300_download, name: IoT download}
-              - {entity: sensor.internet_vlan_300_upload, name: IoT upload}
-              - {entity: sensor.internet_vlan_400_download, name: Home Cloud download}
-              - {entity: sensor.internet_vlan_400_upload, name: Home Cloud upload}
-          - type: history-graph
-            title: VLAN download · 24 hours
-            hours_to_show: 24
-            entities: [sensor.internet_vlan_1_download, sensor.internet_vlan_100_download, sensor.internet_vlan_200_download, sensor.internet_vlan_300_download, sensor.internet_vlan_400_download]
-          - type: history-graph
-            title: VLAN upload · 24 hours
-            hours_to_show: 24
-            entities: [sensor.internet_vlan_1_upload, sensor.internet_vlan_100_upload, sensor.internet_vlan_200_upload, sensor.internet_vlan_300_upload, sensor.internet_vlan_400_upload]
-          - type: entities
-            entities:
-              - {entity: sensor.internet_mikrotik_telemetry_status, name: Coverage}
-      - type: grid
-        cards:
-          - type: heading
-            heading: Last successful test
-            icon: mdi:speedometer
-          - type: entities
-            show_header_toggle: false
-            entities:
-              - {entity: sensor.internet_test_download, name: Download}
-              - {entity: sensor.internet_test_upload, name: Upload}
-              - {entity: sensor.internet_test_ping, name: Ping}
-              - {entity: sensor.internet_test_jitter, name: Jitter}
-              - {entity: sensor.internet_test_last_success, name: Measured at}
-              - {entity: sensor.internet_test_server, name: Server}
-              - {entity: sensor.internet_test_latest_status, name: Latest attempt}
-              - {entity: binary_sensor.internet_test_stale, name: Stale or missing}
-          - type: history-graph
-            title: Last reported benchmark · seven days
-            hours_to_show: 168
-            entities: [sensor.internet_test_download, sensor.internet_test_upload]
-          - type: markdown
-            content: >-
-              The graph holds each successful result until the next test.
-              Polling does not run a benchmark.
-      - type: grid
-        cards:
-          - type: heading
-            heading: Diagnostics
-            icon: mdi:stethoscope
-          - type: markdown
-            content: |
-              {% set e = 'sensor.internet_mikrotik_telemetry_status' %}
-              {% set c = 'sensor.internet_mikrotik_clients' %}
-              Capacity source: {{ state_attr('sensor.internet_capacity_download', 'source') or 'unavailable' }}.
-
-              Client telemetry status: {{ states(e) }}.
-
-              Tests run from talos-worker-03 at 00:17, 06:17, 12:17 and 18:17 Europe/Berlin.
-
-              Polling: tests each 60 s, clients each 10 s.
-              {% if states(e) == 'incomplete' %}
-
-              Maximum export lag: {{ state_attr(c, 'max_export_lag_seconds') }} s.
-              Unmapped interfaces: {{ (state_attr(c, 'unmapped_interfaces') or []) | join(', ') or 'none' }}.
               {% endif %}
