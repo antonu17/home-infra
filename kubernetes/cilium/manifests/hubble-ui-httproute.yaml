@@ -29,6 +29,9 @@ kind: HTTPRoute
 metadata:
   name: hubble-ui-redirect
   namespace: kube-system
+  annotations:
+    # Another route owns the DNS name. Two owners make ExternalDNS rewrite the TXT record.
+    external-dns.alpha.kubernetes.io/controller: none
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io
