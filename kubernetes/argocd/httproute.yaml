@@ -29,7 +29,7 @@ metadata:
   name: argocd-redirect
   annotations:
     # Another route owns the DNS name. Two owners make ExternalDNS rewrite the TXT record.
-    external-dns.alpha.kubernetes.io/controller: none
+    external-dns.kubernetes.io/controller: none
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io
