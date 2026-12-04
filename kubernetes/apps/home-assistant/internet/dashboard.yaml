@@ -13,7 +13,7 @@ views:
           - type: entities
             show_header_toggle: false
             entities:
-              - {entity: binary_sensor.internet_wan_connected, name: WAN session}
+              - {entity: binary_sensor.internet_wan_connected, name: WAN link}
               - {entity: sensor.internet_physical_link_download, name: Physical downlink}
               - {entity: sensor.internet_physical_link_upload, name: Physical uplink}
               - {entity: sensor.internet_capacity_download, name: Provider downlink}

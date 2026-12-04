@@ -1,27 +1,35 @@
 # Merge this package into the existing private configuration.yaml only after
 # Fritz entity IDs and REST credentials have been verified. Never replace /config.
+# DS-Lite has no IPv4 WAN session, so the WAN status uses the FRITZ link sensor.
 input_text:
   internet_fritz_rx:
     name: Internet FRITZ received rate entity
     max: 255
+    initial: sensor.fritz_box_6591_cable_vodafone_download_throughput
   internet_fritz_tx:
     name: Internet FRITZ sent rate entity
     max: 255
+    initial: sensor.fritz_box_6591_cable_vodafone_upload_throughput
   internet_fritz_link_rx:
     name: Internet FRITZ physical downlink entity
     max: 255
+    initial: sensor.fritz_box_6591_cable_vodafone_link_download_throughput
   internet_fritz_link_tx:
     name: Internet FRITZ physical uplink entity
     max: 255
+    initial: sensor.fritz_box_6591_cable_vodafone_link_upload_throughput
   internet_fritz_capacity_rx:
     name: Internet FRITZ provider downlink entity
     max: 255
+    initial: sensor.fritz_box_6591_cable_vodafone_max_connection_download_throughput
   internet_fritz_capacity_tx:
     name: Internet FRITZ provider uplink entity
     max: 255
+    initial: sensor.fritz_box_6591_cable_vodafone_max_connection_upload_throughput
   internet_fritz_wan:
     name: Internet FRITZ WAN status entity
     max: 255
+    initial: binary_sensor.fritz_box_6591_cable_vodafone_link
 
 rest:
   - resource: http://speedtest-tracker.speedtest-tracker.svc.cluster.local/api/v1/results/latest

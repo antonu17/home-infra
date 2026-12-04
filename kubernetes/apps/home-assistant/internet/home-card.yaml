@@ -19,7 +19,7 @@ cards:
   - type: entities
     show_header_toggle: false
     entities:
-      - {entity: binary_sensor.internet_wan_connected, name: WAN session}
+      - {entity: binary_sensor.internet_wan_connected, name: WAN link}
       - {entity: sensor.internet_download_utilization, name: Download utilization}
       - {entity: sensor.internet_upload_utilization, name: Upload utilization}
       - {entity: sensor.internet_physical_link_download, name: Physical downlink}

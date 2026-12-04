@@ -12,14 +12,14 @@ Add FRITZ!Box Tools against `192.168.178.1`, using a dedicated FRITZ user.
 This user needs the Settings permission, so it is a
 configuration-capable credential, not a read-only account.
 Verify TR-064/UPnP access and the FRITZ!OS version. The package exposes seven
-`input_text.internet_fritz_*` helpers for actual native entity IDs. Set them only
-after comparing native values with the FRITZ UI; no guessed IDs or tariff values
-are embedded. Received/sent rates require native `kB/s`; physical/provider rates
+`input_text.internet_fritz_*` helpers for actual native entity IDs. `package.yaml` sets
+them at each HA start. If an entity ID changes, change `initial` there. Received/sent rates require native `kB/s`; physical/provider rates
 require native `kbit/s`. A unit mismatch makes the derived sensor unavailable.
 Enable diagnostic link sensors if the integration has them disabled. Validate
 that `link_kb_s_*` is physical and `max_kb_s_*` represents provider capacity on
-this 6591 firmware; otherwise leave the relevant helper empty. WAN state uses a
-native binary sensor. Fixed entity names and unique IDs are in `package.yaml`.
+this 6591 firmware; otherwise leave the relevant helper empty. WAN state uses the
+native `Link` binary sensor. The connection is DS-Lite, so the native `Connection` sensor
+(IPv4 only) is always off. Fixed entity names and unique IDs are in `package.yaml`.
 
 ## Private configuration merge
 
