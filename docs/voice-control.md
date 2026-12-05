@@ -117,7 +117,7 @@ reconciled by ExternalDNS. Its recovery is not recorded; see the
 
 ## Open items
 
-- worker-03 memory is not recorded in the repository. Crafty requests 3 GiB there, Parakeet 2 GiB, GigaAM 512 MiB and Piper 256 MiB.
+- worker-03 has 7411 MiB of allocatable memory, and the requests use almost all of it. Crafty requests 3 GiB, Parakeet 1280 MiB, GigaAM 512 MiB and Piper 384 MiB. Measure GigaAM after the first commands.
 - German commands are not confirmed.
 - Russian with GigaAM is not confirmed.
 - Satellite hardware is not selected.

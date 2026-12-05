@@ -128,7 +128,7 @@ after loss; an independent backup is optional for the cache, but does not replac
 backups of Home Assistant and Matter data.
 
 The image exposes both ARM64 and AMD64 variants. CPU and memory requests start at
-`500m` and `2Gi`, without limits; measure first transcription latency and actual
+`500m` and `1280Mi`, without limits; measure first transcription latency and actual
 working set before adjusting them. The 20-minute TCP startup window allows the
 initial model download. TCP readiness proves that the listener is open, not that
 transcription quality or latency meets the voice pipeline's needs. No
@@ -247,7 +247,7 @@ voice before the port opens. Other voices download at their first use and stay i
 `/data`. Use the German and Russian voices one time with Internet access before you
 rely on them offline. The voice cache can be downloaded again after loss.
 
-The requests are `100m` CPU and `256Mi` memory, without limits. The startup probe
+The requests are `100m` CPU and `384Mi` memory, without limits. The startup probe
 allows ten minutes for the first voice download.
 
 **Live change** (before the first sync). Create the directory
