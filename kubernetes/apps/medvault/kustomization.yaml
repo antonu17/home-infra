@@ -9,3 +9,4 @@ resources:
   - s3.yaml
   - clamav.yaml
   - mailpit.yaml
+  - cloudflared.yaml

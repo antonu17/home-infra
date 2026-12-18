@@ -67,6 +67,17 @@ spec:
         - name: image.app.tag
           value: "62efdc8"
           forceString: true
+        # Public host medvault.antonu.org (Cloudflare Tunnel): close registration,
+        # require long passwords for new accounts, and cap the AI tokens of each day.
+        - name: config.REGISTRATION_ENABLED
+          value: "false"
+          forceString: true
+        - name: config.PASSWORD_MIN_LENGTH
+          value: "12"
+          forceString: true
+        - name: config.LLM_GLOBAL_DAILY_TOKEN_CAP
+          value: "1000000"
+          forceString: true
   destination:
     server: https://kubernetes.default.svc
     namespace: medvault
