@@ -51,7 +51,7 @@ spec:
   project: medvault
   source:
     repoURL: https://github.com/antonu17/medvault.git
-    targetRevision: af9f56dcb8447977c6438614f3c6263c868dbc3c
+    targetRevision: 62efdc8a5815bdeb9dd9bb0d4d13167e104d6d4e
     path: infra/k8s/medvault
     helm:
       releaseName: medvault
@@ -63,6 +63,9 @@ spec:
           forceString: true
         - name: image.web.tag
           value: "af9f56d"
+          forceString: true
+        - name: image.app.tag
+          value: "62efdc8"
           forceString: true
   destination:
     server: https://kubernetes.default.svc
