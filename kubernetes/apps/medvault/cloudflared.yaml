@@ -1,7 +1,7 @@
 # Cloudflare Tunnel connector for the public host medvault.antonu.org.
 # The tunnel is remotely managed in the Cloudflare dashboard (tunnel medvault-home).
 # Routes: path ^/v1/ to medvault-api:4000, all other paths to medvault-app:8080.
-# The token is in Vault KV v2 at home-cloud/medvault/cloudflared, property TUNNEL_TOKEN.
+# The token is in Vault KV v2 at home-cloud/medvault/cloudflared, property TOKEN.
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -23,7 +23,7 @@ spec:
     - secretKey: TUNNEL_TOKEN
       remoteRef:
         key: medvault/cloudflared
-        property: TUNNEL_TOKEN
+        property: TOKEN
 ---
 apiVersion: apps/v1
 kind: Deployment
