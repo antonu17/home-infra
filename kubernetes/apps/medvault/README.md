@@ -96,8 +96,12 @@ The Synology LUN, its retained PV and NAS snapshots share one failure domain and
 not an independent backup. No other backup is configured.
 
 ClamAV is pinned to `talos-worker-01` (requests 1.5 Gi, limit 2.5 Gi). The first start
-downloads signatures and can take several minutes. The other services have no node
-constraint.
+downloads signatures and can take several minutes. Postgres, SeaweedFS, Redis, Mailpit
+and cloudflared are also pinned to `talos-worker-01`, so that worker-03 keeps memory for
+the voice services. worker-01 is amd64; these upstream images include amd64. The API,
+worker, web and app images are arm64 only, and the chart `values-home.yaml` pins them to
+arm64 nodes. A move of Postgres or SeaweedFS detaches and attaches the `synology-block`
+LUN, so the service stops until the pod is Ready on the new node.
 
 ## Deployment
 

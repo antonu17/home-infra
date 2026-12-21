@@ -37,6 +37,9 @@ spec:
         app.kubernetes.io/name: medvault-mailpit
     spec:
       automountServiceAccountToken: false
+      # Keep worker-03 memory for the voice services; worker-01 has the most free memory.
+      nodeSelector:
+        kubernetes.io/hostname: talos-worker-01
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000

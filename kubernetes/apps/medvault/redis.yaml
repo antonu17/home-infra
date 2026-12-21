@@ -33,6 +33,9 @@ spec:
         app.kubernetes.io/name: medvault-redis
     spec:
       automountServiceAccountToken: false
+      # Keep worker-03 memory for the voice services; worker-01 has the most free memory.
+      nodeSelector:
+        kubernetes.io/hostname: talos-worker-01
       securityContext:
         # UID/GID 999 is the redis user of the Alpine image.
         runAsNonRoot: true

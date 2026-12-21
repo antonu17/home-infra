@@ -46,8 +46,9 @@ spec:
         medvault.io/api-client: "true"
     spec:
       automountServiceAccountToken: false
+      # Keep worker-03 memory for the voice services; worker-01 has the most free memory.
       nodeSelector:
-        kubernetes.io/arch: arm64
+        kubernetes.io/hostname: talos-worker-01
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
