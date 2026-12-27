@@ -193,9 +193,11 @@ network/mikrotik-rb5009upr/thread-rio-sync -p 'test_*.py'` from repository root.
 
 File26 normalizes RIO_INTERFACE to veth-thread-rio. For legacy duplicate
 RIO_APPLY entries, any enabled value 1 preserves apply mode; otherwise observation
-mode 0 is selected. To select observation explicitly, retain one enabled value 0.
+mode 0 is selected. An invalid RIO_APPLY value also selects observation mode 0
+with a warning. To select observation explicitly, retain one enabled value 0.
 Identical credential duplicates are collapsed; conflicting credential values stop
-preflight without printing their values.
+preflight without printing their values. If ROS_PASSWORD is absent, apply mode
+stops preflight and observation mode prints a warning.
 
 File26 owns the public REST settings ROS_URL=https://192.168.30.1,
 ROS_USER=thread-rio and SSL_CERT_FILE=/ca/ca.crt. Existing public duplicates

@@ -32,8 +32,8 @@
     # Preserve enabled apply mode across legacy 0/1 duplicates. Fresh installs observe.
     :local applyValue "0"
     :foreach row in=[/container envs find where list="thread-rio-env" and key="RIO_APPLY"] do={
-        :local value [/container envs get $row value]
-        :if (($value != "0") && ($value != "1")) do={ :error "RIO_APPLY must be 0 or 1" }
+        :local value [:tostr [/container envs get $row value]]
+        :if (($value != "0") && ($value != "1")) do={ :put "WARNING: invalid RIO_APPLY entry; observation mode 0 is selected" }
         :if (($value = "1") && ([/container envs get $row disabled] = false)) do={ :set applyValue "1" }
     }
     # Public settings are authoritative. Password values stay router-local.
@@ -44,14 +44,20 @@
             :if ([/container envs get $row value] != [/container envs get $first value]) do={ :error "Conflicting ROS_PASSWORD entries; keep the valid password in WinBox before importing" }
         }
     }
+    :if ([:len $passwords] = 0) do={
+        :if ($applyValue = "1") do={ :error "RIO_APPLY=1 requires ROS_PASSWORD; add it in WinBox before importing" }
+        :put "WARNING: ROS_PASSWORD is not set; add it in WinBox before setting RIO_APPLY=1"
+    }
     :local settings {"RIO_INTERFACE"="veth-thread-rio";"RIO_APPLY"=$applyValue;"ROS_URL"="https://192.168.30.1";"ROS_USER"="thread-rio";"SSL_CERT_FILE"="/ca/ca.crt"}
-    :foreach key,value in=$settings do={
-        :local rows [/container envs find where list="thread-rio-env" and key=$key]
+    # Loop variables must not use envs property names; a where clause reads key=$key as the row property.
+    :foreach envKey,envValue in=$settings do={
+        :local rows [/container envs find where list="thread-rio-env" and key=$envKey]
+        :foreach row in=$rows do={ :if ([/container envs get $row key] != $envKey) do={ :error "Env lookup matched an unexpected key" } }
         :if ([:len $rows] = 0) do={
-            /container envs add list=thread-rio-env key=$key value=$value disabled=no
+            /container envs add list=thread-rio-env key=$envKey value=$envValue disabled=no
         } else={
             :local first [:pick $rows 0]
-            /container envs set $first value=$value disabled=no
+            /container envs set $first value=$envValue disabled=no
             :if ([:len $rows] > 1) do={
                 :foreach row in=[:pick $rows 1 [:len $rows]] do={ /container envs remove $row }
             }
