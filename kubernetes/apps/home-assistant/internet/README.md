@@ -69,6 +69,6 @@ The normalized traffic, utilization, VLAN and test sensors stay in the Recorder.
 
 The package is not activated in the production instance. `test_templates.py`
 checks the configuration and the sensor and card templates against the pinned
-2026.9.4 image with fixtures. Inspect mobile and desktop renders after activation.
+2026.12.4 image with fixtures. Inspect mobile and desktop renders after activation.
 The ordered activation list is in
 [workplan](../../../../docs/internet-monitoring-workplan.md), section 11.

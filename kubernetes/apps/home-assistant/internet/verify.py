@@ -61,7 +61,7 @@ def check():
         namespace = one(resources, "Namespace", name)
         assert namespace["metadata"]["annotations"]["argocd.argoproj.io/sync-options"] == "Prune=false,Delete=false"
     home = one(ha, "StatefulSet", "home-assistant")["spec"]["template"]["spec"]
-    assert home["containers"][0]["image"] == "ghcr.io/home-assistant/home-assistant:2026.9.4"
+    assert home["containers"][0]["image"] == "ghcr.io/home-assistant/home-assistant:2026.12.4"
     assert next(v for v in home["volumes"] if v["name"] == "config")["persistentVolumeClaim"]["claimName"] == "home-assistant-local-data"
     for name in ("speedtest-tracker", "internet-traffic"):
         items = documents(ROOT / "kubernetes/gitops" / f"{name}.yaml")

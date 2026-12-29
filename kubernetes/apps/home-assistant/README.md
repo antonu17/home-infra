@@ -21,7 +21,7 @@ Git -> Argo CD gitops root -> home-assistant Application
 ```
 
 Argo CD owns the namespace and every resource in this directory. The application
-uses official image `ghcr.io/home-assistant/home-assistant:2026.9.4`, normal Cilium
+uses official image `ghcr.io/home-assistant/home-assistant:2026.12.4`, normal Cilium
 pod networking, and no host devices, additional capabilities, or service account
 token. Requests are `250m` CPU and `512Mi` memory, with no limits so startup,
 database work, and integrations may burst. TCP probes avoid relying on a private
