@@ -29,26 +29,16 @@
     :if ([:len $veth] = 1) do={
         :if (([:tostr [/interface veth get $veth address]] != "192.168.30.9/24") || ([:tostr [/interface veth get $veth gateway]] != "192.168.30.1")) do={ :error "RIO VETH addressing drift; review before reconnecting container" }
     }
-    # Preserve enabled apply mode across legacy 0/1 duplicates. Fresh installs observe.
-    :local applyValue "0"
-    :foreach row in=[/container envs find where list="thread-rio-env" and key="RIO_APPLY"] do={
-        :local value [:tostr [/container envs get $row value]]
-        :if (($value != "0") && ($value != "1")) do={ :put "WARNING: invalid RIO_APPLY entry; observation mode 0 is selected" }
-        :if (($value = "1") && ([/container envs get $row disabled] = false)) do={ :set applyValue "1" }
-    }
-    # Public settings are authoritative. Password values stay router-local.
+    # Public settings, including RIO_APPLY=1, are authoritative. Password values stay router-local.
     :local passwords [/container envs find where list="thread-rio-env" and key="ROS_PASSWORD"]
+    :if ([:len $passwords] = 0) do={ :error "Apply mode requires ROS_PASSWORD; import the private password file first" }
     :if ([:len $passwords] > 1) do={
         :local first [:pick $passwords 0]
         :foreach row in=$passwords do={
             :if ([/container envs get $row value] != [/container envs get $first value]) do={ :error "Conflicting ROS_PASSWORD entries; keep the valid password in WinBox before importing" }
         }
     }
-    :if ([:len $passwords] = 0) do={
-        :if ($applyValue = "1") do={ :error "RIO_APPLY=1 requires ROS_PASSWORD; add it in WinBox before importing" }
-        :put "WARNING: ROS_PASSWORD is not set; add it in WinBox before setting RIO_APPLY=1"
-    }
-    :local settings {"RIO_INTERFACE"="veth-thread-rio";"RIO_APPLY"=$applyValue;"ROS_URL"="https://192.168.30.1";"ROS_USER"="thread-rio";"SSL_CERT_FILE"="/ca/ca.crt"}
+    :local settings {"RIO_INTERFACE"="veth-thread-rio";"RIO_APPLY"="1";"ROS_URL"="https://192.168.30.1";"ROS_USER"="thread-rio";"SSL_CERT_FILE"="/ca/ca.crt"}
     # Loop variables must not use envs property names; a where clause reads key=$key as the row property.
     :foreach envKey,envValue in=$settings do={
         :local rows [/container envs find where list="thread-rio-env" and key=$envKey]

@@ -46,7 +46,7 @@ routes until the service runs again. Only one writer may run.
 ## RouterOS deployment
 
 The reconciler is ../26-thread-rio-container.rsc. It creates veth-thread-rio,
-an access port on bridge with PVID 300, the container, observation-mode environment
+an access port on bridge with PVID 300, the container, apply-mode environment
 and a source/destination-scoped HTTPS input rule. Dynamic PVID membership preserves
 the existing static VLAN300 row, including across file04 imports.
 The container runs privileged for its raw socket. This grants broad container
@@ -151,7 +151,7 @@ Stop the container and wait for stopped state. Retain its environment and mounts
 Build and upload a new versioned archive. Remove only the stopped container record,
 then create its replacement with the same interface, envlist, mountlists and runtime
 settings, using a new versioned root-dir. Retain the old root and image until
-acceptance. Repeat file26 imports preserve the installed image, versioned root directory, mounts, credentials, RIO_APPLY and boot policy. Image replacement uses the explicit update procedure.
+acceptance. Repeat file26 imports preserve the installed image, versioned root directory, mounts, credentials and boot policy. Each import sets RIO_APPLY=1. Image replacement uses the explicit update procedure.
 
 ### Rollback — live changes
 
@@ -191,13 +191,12 @@ Later source fixes (restart cleanup and route reconciliation) require a new buil
 and manual deployment. Validate with `python3 -m unittest discover -s
 network/mikrotik-rb5009upr/thread-rio-sync -p 'test_*.py'` from repository root.
 
-File26 normalizes RIO_INTERFACE to veth-thread-rio. For legacy duplicate
-RIO_APPLY entries, any enabled value 1 preserves apply mode; otherwise observation
-mode 0 is selected. An invalid RIO_APPLY value also selects observation mode 0
-with a warning. To select observation explicitly, retain one enabled value 0.
+File26 normalizes RIO_INTERFACE to veth-thread-rio and sets RIO_APPLY=1 on each
+import. Import the private ROS_PASSWORD file before file26; without ROS_PASSWORD,
+preflight stops before any change. For observation, set RIO_APPLY=0 after the
+import and restart the container; the next file26 import restores apply mode.
 Identical credential duplicates are collapsed; conflicting credential values stop
-preflight without printing their values. If ROS_PASSWORD is absent, apply mode
-stops preflight and observation mode prints a warning.
+preflight without printing their values.
 
 File26 owns the public REST settings ROS_URL=https://192.168.30.1,
 ROS_USER=thread-rio and SSL_CERT_FILE=/ca/ca.crt. Existing public duplicates
