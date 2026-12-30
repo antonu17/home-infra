@@ -16,7 +16,7 @@ synthesis all run on local hosts.
 | Parakeet STT | Deployed. English commands confirmed on 2026-12-04 |
 | GigaAM STT (Russian) | Manifests in source, not deployed |
 | Piper TTS | Manifests in source, not deployed |
-| Satellites and the firewall exception | In source (files 07, 09, 10); import not confirmed |
+| Satellites and the firewall exception | Atom Echo imported and working, operator-confirmed 2026-12-30 |
 
 ## Architecture
 
@@ -66,11 +66,20 @@ The states in this table come from `network/mikrotik-rb5009upr/09-firewall-filte
 | Home Assistant pod | Wyoming Services | TCP 10300, 10200; ClusterIP | In the cluster, no NetworkPolicy | Parakeet deployed; GigaAM and TTS in source, not deployed |
 | Home VLAN100 | `ha.home.antonu.org` (`10.40.0.10`) | TCP 443 | Permitted by `Home to routed cloud web services` | Permitted in source. Browsers need HTTPS for the microphone |
 | Home Assistant | ESPHome satellite in VLAN300 | TCP 6053 | Permitted by `Home Cloud to IoT access` | Permitted in source. API audio is required. Without it, the device sends UDP audio to Home Assistant, and `IoT to Home Cloud deny` blocks it |
-| Satellite in VLAN300 | Home Assistant URL for the spoken reply | TCP 443 | Permitted by `IoT voice satellites Home Assistant` for `VOICE-SATELLITES` to `10.40.0.10` | Permitted in source. Other IoT sources stay blocked by `IoT to Home Cloud deny` |
+| Satellite in VLAN300 | Home Assistant URL for the spoken reply | TCP 443 | Permitted by `IoT voice satellites Home Assistant` for `VOICE-SATELLITES` to `10.40.0.10` | Atom Echo connection test passes, operator-confirmed 2026-12-30. Other IoT sources stay blocked by `IoT to Home Cloud deny` |
 | Satellite in VLAN300 | Router `192.168.30.1` | UDP and TCP 53 | Permitted by `IoT DNS UDP` and `IoT DNS TCP` | Permitted in source |
 | Home Assistant | Satellite in VLAN100 | TCP 6053 | No rule permits this flow. `forward default deny` drops it | Blocked in source. Do not place satellites in VLAN100 |
 
-`IoT voice satellites Home Assistant` accepts the `VOICE-SATELLITES` address list to `10.40.0.10`, TCP 443, before `IoT to Home Cloud deny`. The list holds reserved satellite addresses; the Atom Echo uses `192.168.30.115` (MAC `8C:94:DF:17:A2:58`). The rule also lets these satellites reach all other HTTPS routes on the shared Gateway. Set the local Home Assistant URL to `https://ha.home.antonu.org`; without it, Home Assistant gives the satellite an address that it cannot reach.
+`IoT voice satellites Home Assistant` accepts the `VOICE-SATELLITES` address list to `10.40.0.10`, TCP 443, before `IoT to Home Cloud deny`. The list holds reserved satellite addresses; the Atom Echo uses `192.168.30.115` (MAC `8C:94:DF:17:A2:58`). The rule also lets these satellites reach all other HTTPS routes on the shared Gateway. Set the local Home Assistant URL to `https://ha.home.antonu.org`. Without it, Home Assistant falls back to `http://<pod IP>:8123`, which no satellite can reach.
+
+### Add a satellite
+
+1. Flash the ready-made voice firmware from `https://esphome.io/projects/` (Voice Assistant). ESPHome Web "Prepare for first use" installs only a minimal firmware without voice.
+2. Reserve a fixed VLAN300 lease in `10-dhcp.rsc` and add the address to `VOICE-SATELLITES` in `07-address-lists.rsc`. Import file10, then file07.
+3. Add the device in Home Assistant with its address and port 6053. mDNS discovery does not cross from VLAN300 to Home Cloud.
+4. Run the satellite setup. Capture with `/tool sniffer quick ip-address=<satellite>`; the audio download goes to `10.40.0.10:443`.
+
+A satellite keeps retrying an audio URL that it received earlier. After a change of the Home Assistant URL, power-cycle the satellite; a reload of the ESPHome entry is not sufficient. Ping to `10.40.0.10` loops with TTL exceeded, because Cilium handles only the service ports on the VIP; test TCP 443 instead.
 
 ## Storage and placement
 
@@ -117,7 +126,6 @@ reconciled by ExternalDNS. Its recovery is not recorded; see the
 - German commands are not confirmed.
 - Russian with GigaAM is not confirmed.
 - Satellite hardware: M5Stack Atom Echo, added 2026-12-30.
-- The import of files 10, 07 and 09 for the satellite exception is not confirmed.
 - The satellite must validate the HTTPS certificate of `ha.home.antonu.org`. Test this with the selected hardware.
 
 ## References
