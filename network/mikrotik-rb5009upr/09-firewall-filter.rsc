@@ -598,6 +598,17 @@
     /ip firewall filter set $existing !src-address !dst-address-list !in-interface !out-interface !protocol !src-port !dst-port !connection-state !connection-mark !connection-nat-state !ipsec-policy !routing-mark !tcp-flags !icmp-options !limit !dst-limit !time chain=forward action=accept in-interface-list=IOT src-address-list=IOT-NETWORKS out-interface-list=CLOUD dst-address=192.168.40.5 disabled=no comment="IoT Synology DLNA access" log=no log-prefix=""
 }
 
+# Voice satellites fetch TTS audio from Home Assistant; only the shared Gateway HTTPS port.
+:do {
+    :local existing [/ip firewall filter find where comment="IoT voice satellites Home Assistant"]
+    :if ([:len $existing] > 1) do={ :error "Duplicate voice satellite rule" }
+    :if ([:len $existing] = 0) do={
+        /ip firewall filter add chain=forward disabled=yes comment="IoT voice satellites Home Assistant"
+        :set existing [/ip firewall filter find where comment="IoT voice satellites Home Assistant"]
+    }
+    /ip firewall filter set $existing !src-address !dst-address-list !in-interface !out-interface !src-port !connection-state !connection-mark !connection-nat-state !ipsec-policy !routing-mark !tcp-flags !icmp-options !limit !dst-limit !time chain=forward action=accept in-interface-list=IOT src-address-list=VOICE-SATELLITES out-interface-list=CLOUD dst-address=10.40.0.10 protocol=tcp dst-port=443 disabled=no comment="IoT voice satellites Home Assistant" log=no log-prefix=""
+}
+
 # Reverse moves order managed rules before other static rules.
 # Built-in dynamic rules (including FastTrack counters) stay untouched.
 :do {
@@ -639,6 +650,7 @@
         "IoT to Home Cloud deny";
         "IoT to Home deny";
         "IoT Synology DLNA access";
+        "IoT voice satellites Home Assistant";
         "forward established related";
         "WAN FastTrack";
         "forward invalid";

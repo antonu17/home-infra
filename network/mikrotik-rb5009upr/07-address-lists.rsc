@@ -2,6 +2,8 @@
 :foreach row in=[/ip firewall address-list find where list="SSDP-SUBNET-CLIENTS" and address="192.168.30.107"] do={ :if ([/ip firewall address-list get $row dynamic] = true) do={ :error "Samsung SSDP list entry must be static" } }
 :if ([:len [/ip firewall address-list find where list="SSDP-SUBNET-CLIENTS" and address="192.168.30.110"]] > 1) do={ :error "Duplicate Samsung SSDP list entry" }
 :foreach row in=[/ip firewall address-list find where list="SSDP-SUBNET-CLIENTS" and address="192.168.30.110"] do={ :if ([/ip firewall address-list get $row dynamic] = true) do={ :error "Samsung SSDP list entry must be static" } }
+:if ([:len [/ip firewall address-list find where list="VOICE-SATELLITES" and address="192.168.30.115"]] > 1) do={ :error "Duplicate voice satellite list entry" }
+:foreach row in=[/ip firewall address-list find where list="VOICE-SATELLITES" and address="192.168.30.115"] do={ :if ([/ip firewall address-list get $row dynamic] = true) do={ :error "Voice satellite list entry must be static" } }
 # Static entries keyed by list + address; no fictional printer/HA/remote IPs.
 # No timeout on add means permanent; refuse dynamic matches rather than changing
 # their lifetime. Clear comments with an explicit empty string, not !comment.
@@ -299,4 +301,10 @@
 :do {
     :local row [/ip firewall address-list find where list="SSDP-SUBNET-CLIENTS" and address="192.168.30.110"]
     :if ([:len $row] = 0) do={ /ip firewall address-list add list=SSDP-SUBNET-CLIENTS address=192.168.30.110 comment="Samsung TV Ethernet" } else={ /ip firewall address-list set $row list=SSDP-SUBNET-CLIENTS address=192.168.30.110 disabled=no comment="Samsung TV Ethernet" }
+}
+
+# Voice satellites may fetch Home Assistant TTS audio through the Gateway.
+:do {
+    :local row [/ip firewall address-list find where list="VOICE-SATELLITES" and address="192.168.30.115"]
+    :if ([:len $row] = 0) do={ /ip firewall address-list add list=VOICE-SATELLITES address=192.168.30.115 comment="Atom Echo voice satellite" } else={ /ip firewall address-list set $row list=VOICE-SATELLITES address=192.168.30.115 disabled=no comment="Atom Echo voice satellite" }
 }

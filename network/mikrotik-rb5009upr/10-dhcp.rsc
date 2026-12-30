@@ -2,6 +2,8 @@
 :if ([:len [/ip dhcp-server lease find where server="dhcp300-iot" and address="192.168.30.107" and mac-address!="8C:79:F5:A5:C6:E8"]] > 0) do={ :error "Samsung reserved IP occupied by another MAC" }
 :if ([:len [/ip dhcp-server lease find where server="dhcp300-iot" and mac-address="00:C3:F4:8B:7C:92"]] > 1) do={ :error "Duplicate Samsung lease" }
 :if ([:len [/ip dhcp-server lease find where server="dhcp300-iot" and address="192.168.30.110" and mac-address!="00:C3:F4:8B:7C:92"]] > 0) do={ :error "Samsung reserved IP occupied by another MAC" }
+:if ([:len [/ip dhcp-server lease find where server="dhcp300-iot" and mac-address="8C:94:DF:17:A2:58"]] > 1) do={ :error "Duplicate Atom Echo lease" }
+:if ([:len [/ip dhcp-server lease find where server="dhcp300-iot" and address="192.168.30.115" and mac-address!="8C:94:DF:17:A2:58"]] > 0) do={ :error "Atom Echo reserved IP occupied by another MAC" }
 # Common IPv4 DHCP. Networks, DNS, domain, PXE and original reservations
 # come from the operator export dated 2026-10-10 (RouterOS7.24.4).
 # Pool ranges were not included: preserve existing pools, create missing pools
@@ -353,5 +355,16 @@
     } else={
         :if ([/ip dhcp-server lease get $row dynamic] = true) do={ /ip dhcp-server lease make-static $row }
         /ip dhcp-server lease set $row server=dhcp300-iot address=192.168.30.110 mac-address=00:C3:F4:8B:7C:92 client-id="" disabled=no comment="Samsung TV Ethernet"
+    }
+}
+
+# Voice satellite: Atom Echo needs a fixed source for the VOICE-SATELLITES list.
+:do {
+    :local row [/ip dhcp-server lease find where server="dhcp300-iot" and mac-address="8C:94:DF:17:A2:58"]
+    :if ([:len $row] = 0) do={
+        /ip dhcp-server lease add server=dhcp300-iot address=192.168.30.115 mac-address=8C:94:DF:17:A2:58 client-id="" disabled=no comment="Atom Echo voice satellite"
+    } else={
+        :if ([/ip dhcp-server lease get $row dynamic] = true) do={ /ip dhcp-server lease make-static $row }
+        /ip dhcp-server lease set $row server=dhcp300-iot address=192.168.30.115 mac-address=8C:94:DF:17:A2:58 client-id="" disabled=no comment="Atom Echo voice satellite"
     }
 }

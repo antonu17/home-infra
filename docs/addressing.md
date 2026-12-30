@@ -208,6 +208,8 @@ Ethernet192.168.30.110 (00:C3:F4:8B:7C:92), prepared2026-10-12. Both belong
 to SSDP-SUBNET-CLIENTS for NAS UDP3942 reply SNAT to192.168.30.1. Temporary
 workaround confirmed on both interfaces; permanent file19 import remains unconfirmed.
 
+M5Stack Atom Echo voice satellite: reserved `192.168.30.115` (`8C:94:DF:17:A2:58`), prepared 2026-12-30. It is in `VOICE-SATELLITES`, which may reach `10.40.0.10` TCP 443 for Home Assistant audio. Import is not confirmed.
+
 ## Pi-hole container subnet
 
 `bridge-pihole` uses `172.31.254.1/30`; `veth-pihole` uses `172.31.254.2/30`.
